@@ -6,6 +6,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/pages.css';
 import './styles/showroom.css';
+import './styles/workflow.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

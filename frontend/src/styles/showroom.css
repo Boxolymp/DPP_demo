@@ -578,3 +578,70 @@
   .room .shelf--active:hover .showroom-product-image,
   .room .shelf--active:focus-visible .showroom-product-image { transform: none; }
 }
+
+/* 4. SZENEN-HOTSPOT: Zugang zum DPP-Workflow (zwischen den Sitzmoebeln) ---- */
+/* Liegt ueber dem Vordergrund (z 0) und dem Content (z 1), im Dokumentfluss
+   der Szene verankert, kein Floating-/Viewport-fixiertes Element. */
+.room__portal {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 7cqw, 90px);
+  z-index: 2;
+  transform: translateX(-50%);
+  text-decoration: none;
+  isolation: isolate;
+}
+
+.room__portal-glow {
+  position: absolute;
+  inset: -36px -24px;
+  z-index: -1;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(35, 120, 255, .28), transparent 70%);
+  opacity: .9;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room__portal-glow { animation: room-portal-pulse 3.6s ease-in-out infinite; }
+}
+@keyframes room-portal-pulse {
+  0%, 100% { opacity: .55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+.room__portal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #16294a, #1f3d6e);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(16, 29, 58, .38), inset 0 1px 0 rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .14);
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.room__portal-pill svg { flex: none; color: #9ec2ff; }
+.room__portal-text { display: flex; flex-direction: column; line-height: 1.2; }
+.room__portal-text strong { font-size: 15px; font-weight: 680; letter-spacing: -.01em; }
+.room__portal-text small { font-size: 12px; color: #c4d6f2; }
+
+.room__portal:hover .room__portal-pill,
+.room__portal:focus-visible .room__portal-pill {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, #1b3056, #27497f);
+  box-shadow: 0 14px 38px rgba(16, 29, 58, .46), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.room__portal:focus-visible { outline: none; }
+.room__portal:focus-visible .room__portal-pill {
+  outline: 3px solid #2378ff;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room__portal:hover .room__portal-pill svg:last-child { transform: translateX(2px); transition: transform .18s ease; }
+}
+
+@container room (max-width: 640px) {
+  .room__portal { left: auto; right: 16px; transform: none; bottom: 16px; }
+  .room__portal-text small { display: none; }
+}

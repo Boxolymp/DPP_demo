@@ -65,6 +65,19 @@ export function ShowroomPage() {
       <div className="room__glow" aria-hidden="true" />
       <ShowroomDecor />
 
+      {/* Zugang zur Unternehmensperspektive: Hotspot in der Szene zwischen den Sitzmöbeln. */}
+      <Link to="/workflow" className="room__portal" aria-label="DPP-Workflow entdecken – Batterie-Beispieldemo">
+        <span className="room__portal-glow" aria-hidden="true" />
+        <span className="room__portal-pill">
+          <Icon name="pulse" size={18} />
+          <span className="room__portal-text">
+            <strong>DPP-Workflow entdecken</strong>
+            <small>Hinter den QR-Code: so entsteht der Produktpass</small>
+          </span>
+          <Icon name="arrow" size={18} />
+        </span>
+      </Link>
+
       <div className="room__content">
         <div className="room__head">
           <div>

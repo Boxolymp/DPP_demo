@@ -81,7 +81,7 @@ export const AREAS = [
     icon: 'globe',
     items: [
       { id: 'catena-x', label: 'Catena-X' },
-      { id: 'open-dpp', label: 'Open DPP', href: 'https://cloud.open-dpp.de' },
+      { id: 'open-dpp', label: 'Open DPP', embedUrl: 'https://cloud.open-dpp.de' },
     ],
   },
   {

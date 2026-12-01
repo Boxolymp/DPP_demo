@@ -10,6 +10,7 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
 
 const ShowroomPage = lazyPage(() => import('../../features/showroom/ShowroomPage'), 'ShowroomPage');
 const AreaPage = lazy(() => import('../../features/areas/AreaPage').then((m) => ({ default: m.AreaPage })));
+const WorkflowCockpit = lazyPage(() => import('../../features/workflow/WorkflowCockpit'), 'WorkflowCockpit');
 
 /** Je Fachseite genau eine Komponente; eine neue Seite in `PAGES` ohne Eintrag hier ist ein Typfehler. */
 const PAGE_COMPONENTS: Record<PageId, ComponentType> = {
@@ -34,6 +35,7 @@ export function AppRoutes() {
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/" element={<ShowroomPage />} />
+          <Route path="workflow" element={<WorkflowCockpit />} />
           {AREAS.map(({ id }) => (
             <Route key={id} path={id} element={<AreaPage areaId={id} />} />
           ))}

@@ -83,7 +83,7 @@ const SIDEBAR_COLLAPSED_KEY = 'dpp-demo.sidebar-collapsed';
 export function AppShell() {
   const { pathname } = useLocation();
   // Header-Optionen und Sidebar erst ab Auswahl einer Produktgruppe, nicht im Showroom.
-  const sidebarAvailable = pathname !== '/';
+  const sidebarAvailable = pathname !== '/' && pathname !== '/workflow';
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
