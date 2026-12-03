@@ -1,27 +1,40 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHero } from '../../components/ui/SectionCard';
-import { AREAS, AREA_ITEM_PARAM, areaPath, externalLinkProps, type Area, type AreaItem } from '../../lib/pages';
+import {
+  AREAS,
+  AREA_ITEM_PARAM,
+  areaPath,
+  externalLinkProps,
+  flatAreaItems,
+  topLevelItemOf,
+  type Area,
+  type AreaItem,
+} from '../../lib/pages';
 
-/** Einträge mit eigener Ansicht (`bereich/eintrag`); alle übrigen zeigen den Platzhalter. */
+/** Einträge mit eigener Ansicht (`bereich/eintrag`); alle übrigen zeigen die Einbettung bzw. den Platzhalter. */
 const ITEM_VIEWS: Partial<Record<string, LazyExoticComponent<ComponentType>>> = {
   'data-factory/datastructure': lazy(() =>
     import('../datastructure/DatastructureOverview').then((m) => ({ default: m.DatastructureOverview })),
   ),
+  'sources/pdm-import': lazy(() => import('../pdm-import/PdmDirectImport').then((m) => ({ default: m.PdmDirectImport }))),
 };
 
 /**
- * Bereichsseite der Sidebar. Einträge bzw. Bereiche mit `embedUrl` zeigen ausschließlich die eingebettete Anwendung;
- * sonst ohne eigene Ansicht bewusst nur Platzhalter, damit keine Inhalte erfunden werden.
+ * Bereichsseite der Sidebar. Einträge mit eigener Ansicht zeigen diese; sonst zeigen Einträge bzw. Bereiche mit
+ * `embedUrl` ausschließlich die eingebettete Anwendung; ohne beides bewusst nur Platzhalter, damit keine Inhalte erfunden werden.
  */
 export function AreaPage({ areaId }: { areaId: Area['id'] }) {
   const area = AREAS.find((a) => a.id === areaId)!;
   const number = AREAS.indexOf(area) + 1;
   const [params] = useSearchParams();
   const items: readonly AreaItem[] = area.items;
-  const item = items.find((i) => i.id === params.get(AREA_ITEM_PARAM));
+  const selectedId = params.get(AREA_ITEM_PARAM);
+  const item = flatAreaItems(items).find((i) => i.id === selectedId);
+  const activeTop = topLevelItemOf(items, selectedId);
   const View = item ? ITEM_VIEWS[`${area.id}/${item.id}`] : undefined;
-  const embedUrl = item?.embedUrl ?? ('embedUrl' in area ? area.embedUrl : undefined);
+  const embedUrl = View ? undefined : (item?.embedUrl ?? ('embedUrl' in area ? area.embedUrl : undefined));
+  const parentLabel = item && activeTop && activeTop !== item ? `${activeTop.label} · ` : '';
 
   if (embedUrl) {
     return <iframe className="area-embed" src={embedUrl} title={`${area.label}: ${item?.label ?? 'Dashboard'}`} />;
@@ -31,7 +44,7 @@ export function AreaPage({ areaId }: { areaId: Area['id'] }) {
     <div className="page">
       <PageHero
         title={`${number}. ${area.label}`}
-        subtitle={item ? `Ausgewählt: ${item.label}` : 'Bitte einen Eintrag auswählen.'}
+        subtitle={item ? `Ausgewählt: ${parentLabel}${item.label}` : 'Bitte einen Eintrag auswählen.'}
       />
       <nav className="area-select" aria-label={`${area.label}: Auswahl`}>
         {items.map((i) => {
@@ -44,7 +57,7 @@ export function AreaPage({ areaId }: { areaId: Area['id'] }) {
             <Link
               key={i.id}
               to={areaPath(area.id, i.id)}
-              className={`area-select__item${i.id === item?.id ? ' active' : ''}`}
+              className={`area-select__item${i.id === activeTop?.id ? ' active' : ''}`}
               aria-current={i.id === item?.id ? 'page' : undefined}
             >
               {i.label}

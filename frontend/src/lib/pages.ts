@@ -30,6 +30,18 @@ export interface AreaItem {
   label: string;
   href?: string;
   embedUrl?: string;
+  /** Untereinträge (Dropdown unter dem Eintrag in der Sidebar); Auswahl ebenfalls per `?item=`, IDs je Bereich eindeutig. */
+  children?: readonly AreaItem[];
+}
+
+/** Alle Einträge eines Bereichs inkl. Untereinträgen, in Anzeigereihenfolge. */
+export function flatAreaItems(items: readonly AreaItem[]): AreaItem[] {
+  return items.flatMap((i) => [i, ...(i.children ?? [])]);
+}
+
+/** Obereintrag, unter dem `id` steht (oder der Eintrag selbst). */
+export function topLevelItemOf(items: readonly AreaItem[], id: string | null): AreaItem | undefined {
+  return items.find((i) => i.id === id || i.children?.some((c) => c.id === id));
 }
 
 /** Link-Attribute für Einträge mit externer Seite (`undefined` bei interner Bereichsansicht). */
@@ -42,7 +54,10 @@ interface AreaDef {
   label: string;
   icon: IconName;
   items: readonly AreaItem[];
-  /** Eingebettete Anwendung für alle Einträge des Bereichs (`AreaItem.embedUrl` hat Vorrang); lokaler Einbettungs-Proxy aus `dashboard-proxy.js`. */
+  /**
+   * Eingebettete Anwendung für alle Einträge des Bereichs ohne eigene Ansicht (`AreaItem.embedUrl` hat Vorrang);
+   * lokaler Einbettungs-Proxy aus `dashboard-proxy.js`.
+   */
   embedUrl?: string;
 }
 
@@ -58,7 +73,7 @@ export const AREAS = [
     embedUrl: 'http://127.0.0.1:8081/dashboard',
     items: [
       { id: 'erp', label: 'ERP' },
-      { id: 'pdm', label: 'PDM' },
+      { id: 'pdm', label: 'PDM', children: [{ id: 'pdm-import', label: 'Direkt-Import (REST)' }] },
       { id: 'bms', label: 'BMS' },
       { id: 'excel', label: 'Excel' },
       { id: 'lca', label: 'LCA' },

@@ -67,6 +67,13 @@ code { font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-r
 .sidebar__items { display: flex; flex-direction: column; gap: 2px; }
 .sidebar__items[hidden] { display: none; }
 .sidebar__item { display: flex; padding-left: 36px; }
+/* Eintrag mit Untereinträgen: Link und eigener Auf-/Zuklapp-Button nebeneinander. */
+.sidebar__row { display: flex; align-items: center; gap: 2px; }
+.sidebar__row > .sidebar__item { flex: 1; min-width: 0; }
+.sidebar__subtoggle { display: inline-flex; padding: 6px 8px; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.sidebar__subtoggle:hover { background: var(--surface-2); }
+.sidebar__subtoggle[aria-expanded='true'] .sidebar__chevron { transform: rotate(90deg); }
+.sidebar__item--sub { padding-left: 52px; font-size: 0.95em; }
 
 /* Schmal: Header umbrechen, Sidebar bleibt sichtbar, steht aber über dem Inhalt. */
 @media (max-width: 900px) {

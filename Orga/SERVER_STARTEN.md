@@ -34,6 +34,15 @@ Der Bereich *Quellsysteme* bettet das lokale Dashboard (CONTACT, `http://127.0.0
 - Läuft das Dashboard nicht, zeigt die Fläche „Dashboard nicht erreichbar“.
 - Ist Port 8081 belegt, meldet das Terminal eine Warnung, und die Fläche bleibt leer.
 
+## PDM-Direkt-Import (CONTACT REST)
+
+*Quellsysteme → PDM → Direkt-Import (REST)* (`/sources?item=pdm-import`) ruft die CONTACT-Schnittstelle `GET`/`POST http://127.0.0.1:8080/internal/uisupport/form/operation/class/CDB_ShowObject/cust_batteryinstance` auf.
+
+- Der Browser fragt `/contact-rest/…` auf dem eigenen Port an; `npm run dev` bzw. `npm run preview` reichen **nur genau diesen Pfad** an Port 8080 weiter (`vite.config.ts`). Andere CONTACT-Pfade werden darüber nicht erreicht.
+- Vorher in CONTACT anmelden (z. B. über *Quellsysteme → PDM*); das Login-Cookie gilt dann auch für den Direkt-Import. Ohne Anmeldung meldet die Seite „Nicht angemeldet“ bzw. „HTML statt JSON“.
+- Antworten werden nur angezeigt („Importiert · ungeprüft“), nicht gespeichert und nicht in Fachseiten übernommen. Die Einbettung unter *PDM* bleibt unverändert.
+- Ein reiner `vite build` ohne `dev`/`preview` hat keinen Proxy; dann muss der ausliefernde Webserver denselben Pfad weiterleiten.
+
 ## Server beenden
 
 Im Terminal, in dem der Server läuft: `Ctrl + C`.
