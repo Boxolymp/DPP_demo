@@ -2,30 +2,29 @@ import { useId, useState } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { AgentHub } from './AgentHub';
 import { STEP_DETAIL } from './fixtures';
-import { stageReached } from './graph';
 import { EventLog } from './parts';
-import { taskStates, usedSources, workingAgent, type ViewMode } from './tasks';
+import type { StageView } from './presentation';
+import { TaskList } from './TaskList';
+import { usedSources, workingAgent } from './tasks';
 import type { StageId, WorkflowDemoState } from './types';
 
 /**
- * Mittelpanel. Wird je Stage neu gemountet (key im Cockpit). Ohne Auswahl zeigt
- * die Liste alle Aufgaben des Systems und der Strang führt vom arbeitenden
- * Agenten in die Mitte; ein Klick auf einen Agenten filtert auf dessen Aufgaben.
- * Die Auswahl ist reine Ansicht und ändert den Run nicht.
+ * Mittelpanel. Wird je Run und Stage neu gemountet (key im Cockpit). Der
+ * Fortschritt kommt ausschließlich aus der Präsentationssteuerung (`view`);
+ * ein Klick auf einen Agenten filtert nur die Ansicht.
  */
-export function DetailPanel({ stage, state }: { stage: StageId; state: WorkflowDemoState }) {
+export function DetailPanel({ stage, run, view }: { stage: StageId; run: WorkflowDemoState; view: StageView }) {
   const d = STEP_DETAIL[stage];
-  const mode: ViewMode = !stageReached(state, stage) ? 'preview' : stage === state.activeStep ? 'live' : 'done';
-  const notRequired = stage !== 'start' && stage !== 'published' && state.status[stage] === 'notRequired';
-  const finished = mode === 'done' || (stage === 'published' && mode === 'live');
+  const { mode, states } = view;
+  const notRequired = stage !== 'start' && stage !== 'published' && run.status[stage] === 'notRequired';
   const [filterId, setFilterId] = useState<string | null>(null);
   const tasksId = useId();
 
-  const states = taskStates(d.tasks, mode);
-  const highlightId = filterId ?? workingAgent(d.tasks, states);
-  const used = mode === 'preview' ? new Set<string>() : usedSources(d.tasks, states, filterId);
+  const working = states.some((s) => s !== 'open');
+  const highlightId = filterId ?? workingAgent(d.tasks, states) ?? '';
+  const used = usedSources(d.tasks, states, filterId);
   const filterLabel = d.workers.find((w) => w.id === filterId)?.label;
-  const visible = d.tasks.map((t, i) => ({ t, state: states[i] })).filter(({ t }) => !filterId || t.agent === filterId);
+  const hasDetails = d.tasks.some((t) => t.id);
 
   return (
     <section className="wf-panel wf-panel--detail" aria-label={d.title}>
@@ -48,8 +47,8 @@ export function DetailPanel({ stage, state }: { stage: StageId; state: WorkflowD
           highlightId={highlightId}
           filterId={filterId}
           used={used}
-          working={mode !== 'preview'}
-          finished={finished}
+          working={working}
+          finished={mode === 'done'}
           tasksId={tasksId}
           onSelect={(id) => setFilterId((cur) => (cur === id ? null : id))}
         />
@@ -71,16 +70,21 @@ export function DetailPanel({ stage, state }: { stage: StageId; state: WorkflowD
           </div>
         )}
 
-        {d.banner && mode !== 'preview' && (
+        {d.banner && mode === 'done' && (
           <div className="wf-banner">
             <span className="wf-check" aria-hidden="true"><Icon name="check" size={16} /></span>
             <strong>{d.banner}</strong>
           </div>
         )}
 
-        <section className="wf-tasks" id={tasksId} aria-live="polite" aria-label="Was das System gerade tut">
+        <section className={`wf-tasks wf-tasks--${mode}`} id={tasksId} aria-label="Was das System gerade tut">
           <header className="wf-tasks__head">
             <h3>Was das System gerade tut</h3>
+            {d.demoHint && (
+              <span className="wf-tasks__demo">
+                <Icon name="info" size={13} /> {d.demoHint}
+              </span>
+            )}
             {filterLabel && (
               <span className="wf-tasks__filter">
                 <span className="wf-tasks__who">{filterLabel}</span>
@@ -90,22 +94,19 @@ export function DetailPanel({ stage, state }: { stage: StageId; state: WorkflowD
               </span>
             )}
           </header>
-          <ul className="wf-tasks__list">
-            {visible.map(({ t, state: st }) => (
-              <li key={`${t.agent}-${t.text}`} className={`wf-task wf-task--${st}`}>
-                <span className="wf-task__mark">
-                  {st === 'done' && <Icon name="check" size={13} />}
-                  <span className="sr-only">{st === 'done' ? 'erledigt: ' : st === 'running' ? 'läuft: ' : 'offen: '}</span>
-                </span>
-                <span className="wf-task__text">
-                  {t.text}
-                  {t.bold && <> <strong>{t.bold}</strong></>}
-                </span>
-                {t.tag && <em className={`wf-tag wf-tag--${t.tagTone ?? 'info'}`}>{t.tag}</em>}
-              </li>
-            ))}
-          </ul>
-          {mode === 'done' && <p className="wf-tasks__note">Abgeschlossener Schritt – nur zur Ansicht.</p>}
+          <TaskList tasks={d.tasks} run={run} view={view} filterId={filterId} />
+          {mode === 'done' && (
+            <p className="wf-tasks__note">
+              Abgeschlossener Schritt – nur zur Ansicht.{hasDetails ? ' Befunde lassen sich über „Details“ erneut öffnen.' : ''}
+            </p>
+          )}
+          {mode === 'ready' && (
+            <p className="wf-tasks__note">
+              {stage === 'start'
+                ? 'Bereit – „Demo starten“ oben rechts startet die erste Stufe.'
+                : 'Bereit – „Nächster Schritt“ oben rechts startet diese Stufe.'}
+            </p>
+          )}
           {mode === 'preview' && (
             <p className="wf-tasks__note">
               {notRequired
@@ -115,12 +116,12 @@ export function DetailPanel({ stage, state }: { stage: StageId; state: WorkflowD
           )}
         </section>
 
-        {d.showEventLog && mode !== 'preview' && (
+        {d.showEventLog && mode === 'done' && (
           <section className="wf-tasks" aria-label="Ereignisprotokoll des Runs">
             <header className="wf-tasks__head">
               <h3>Ereignisprotokoll des Runs</h3>
             </header>
-            <EventLog events={state.events} />
+            <EventLog events={run.events} />
           </section>
         )}
       </div>

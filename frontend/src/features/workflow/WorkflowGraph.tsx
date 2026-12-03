@@ -35,23 +35,27 @@ function CheckBadge() {
 function StepCard({
   step,
   status,
+  running,
   selected,
   onSelect,
 }: {
   step: StepMeta;
   status: StepStatus;
+  /** Die Stufe wird gerade präsentiert (To-dos laufen). */
+  running: boolean;
   selected: boolean;
   onSelect: Select;
 }) {
   const done = status === 'completed';
   const showState = status === 'notRequired' || status === 'waiting' || status === 'failed';
+  const stateText = running ? 'läuft' : status === 'active' ? 'bereit' : STATUS_TEXT[status];
   return (
     <button
       type="button"
-      className={`wf-node wf-node--${status} wf-tone--${step.tone}${selected ? ' is-selected' : ''}`}
+      className={`wf-node wf-node--${status} wf-tone--${step.tone}${running ? ' is-running' : ''}${selected ? ' is-selected' : ''}`}
       aria-current={status === 'active' ? 'step' : undefined}
       aria-pressed={selected}
-      aria-label={`${step.id} ${step.title} – ${STATUS_TEXT[status]}`}
+      aria-label={`${step.id} ${step.title} – ${stateText}`}
       onClick={() => onSelect(step.id)}
     >
       <span className="wf-node__icon"><Icon name={step.icon} size={20} /></span>
@@ -195,12 +199,20 @@ function BranchState({ status, tone, waitIcon, waitLabel, doneLabel }: {
   );
 }
 
-export function WorkflowGraph({ state, onSelect }: { state: WorkflowDemoState; onSelect: Select }) {
+export function WorkflowGraph({
+  state,
+  runningStage,
+  onSelect,
+}: {
+  state: WorkflowDemoState;
+  runningStage: StageId | null;
+  onSelect: Select;
+}) {
   const sel = state.selectedStep;
   const st = state.status;
   const f = flowState(state);
   const card = (id: '01' | '02' | '03' | '04' | '05' | '06' | '07') => (
-    <StepCard step={STEP_BY_ID[id]} status={st[id]} selected={sel === id} onSelect={onSelect} />
+    <StepCard step={STEP_BY_ID[id]} status={st[id]} running={runningStage === id} selected={sel === id} onSelect={onSelect} />
   );
 
   return (

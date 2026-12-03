@@ -1,4 +1,5 @@
 import { DEMO_PRODUCT } from './fixtures';
+import { REG_ASSESSMENT } from './regulatory/mock';
 import type {
   PublishingMode,
   Scenario,
@@ -13,7 +14,6 @@ export type WorkflowAction =
   | { type: 'reset'; scenario?: Scenario }
   | { type: 'select'; stage: StageId }
   | { type: 'setMode'; mode: PublishingMode }
-  | { type: 'busy'; value: boolean }
   | { type: 'advance' };
 
 /** Ausnahmezweige starten offen; nicht genutzte werden am Ende "nicht benötigt" (Spec §4). */
@@ -85,16 +85,16 @@ export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
       dataspace: 'pending',
       verification: 'pending',
     },
-    busy: false,
     events: events(['start', 'Prozessinstanz initialisiert', `${DEMO_PRODUCT.name} · Demo-Run`, 'info']),
     simulated: true,
   };
 }
 
 /**
- * Deterministische Prozesslogik der Simulation. Verändert den Zustand nur über
- * die Hauptaktion (`advance`); das Betrachten eines Schritts (`select`) lässt
- * Daten und Fortschritt unberührt.
+ * Deterministische Prozesslogik der Simulation (fachlich, ohne Taktung).
+ * `advance` schließt den aktiven Schritt ab und wählt den nächsten; ausgelöst
+ * wird es nur von der Präsentationssteuerung (presentation.ts) nach dem
+ * letzten To-do einer Stufe. `select` lässt Daten und Fortschritt unberührt.
  */
 export function workflowReducer(state: WorkflowDemoState, action: WorkflowAction): WorkflowDemoState {
   switch (action.type) {
@@ -107,9 +107,6 @@ export function workflowReducer(state: WorkflowDemoState, action: WorkflowAction
 
     case 'setMode':
       return { ...state, publishing: { ...state.publishing, mode: action.mode } };
-
-    case 'busy':
-      return state.busy === action.value ? state : { ...state, busy: action.value };
 
     case 'advance':
       return advance(state);
@@ -129,7 +126,6 @@ function go(
   return {
     ...state,
     ...patch,
-    busy: false,
     status: { ...state.status, ...statusPatch },
     activeStep: next,
     selectedStep: next,
@@ -145,10 +141,10 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
     case '01':
       return go(
         state,
-        { requirementsVersion: 'v1.2' },
+        { requirementsVersion: REG_ASSESSMENT.catalogVersion },
         { '01': 'completed', '02': 'active' },
         '02',
-        events(['01', 'Anforderungskatalog erstellt', 'v1.2 · Policy Automation']),
+        events(['01', 'Anforderungskatalog erstellt', `${REG_ASSESSMENT.catalogVersion} · Policy Automation (simuliert)`]),
       );
 
     case '02': {
@@ -268,9 +264,4 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
     default:
       return state;
   }
-}
-
-/** Ist am aktuell aktiven Schritt die Hauptaktion verfügbar? */
-export function canAdvance(state: WorkflowDemoState): boolean {
-  return state.activeStep !== 'published' && !state.busy;
 }

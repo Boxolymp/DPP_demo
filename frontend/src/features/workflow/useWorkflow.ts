@@ -1,46 +1,42 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { canAdvance, initWorkflow, workflowReducer } from './controller';
+import { cockpitReducer, delayOf, initCockpit } from './presentation';
 import type { PublishingMode, Scenario, StageId } from './types';
 
-/** Simulierte Verarbeitungsdauer je Hauptaktion (ms). */
-const SIM_DELAY = 480;
-
 /**
- * Bindet den Workflow-Controller an React. Die Hauptaktion läuft asynchron
- * (Busy-Zustand), ohne echte Netzwerk-Nebenwirkungen; ein laufender Timer wird
- * bei Unmount/Reset abgebrochen (kein Dauer-Timer).
+ * Bindet Präsentationssteuerung und Prozesslogik an React. Es ist immer
+ * höchstens ein Timer geplant (der nächste Takt); er wird bei jedem Takt,
+ * Pause, Reset und Unmount (Navigation) abgebrochen. Im Leerlauf, in der
+ * Pause und beim Warten auf den nächsten Klick läuft kein Timer.
+ *
+ * Pause: Die Restzeit des angehaltenen Takts wird festgehalten und nach dem
+ * Fortsetzen genau ab dort weitergezählt.
  */
 export function useWorkflow(scenario: Scenario = 'happy') {
-  const [state, dispatch] = useReducer(workflowReducer, scenario, initWorkflow);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const [state, dispatch] = useReducer(cockpitReducer, scenario, initCockpit);
+  const delay = delayOf(state);
+  const runId = state.run.runId;
+  const seq = state.show.seq;
+  const paused = state.show.paused;
+  const beat = useRef({ key: '', remaining: 0 });
 
-  const clear = useCallback(() => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = undefined;
-    }
-  }, []);
+  useEffect(() => {
+    if (delay === null) return undefined;
+    const key = `${runId}:${seq}`;
+    if (beat.current.key !== key) beat.current = { key, remaining: delay };
+    if (paused) return undefined;
+    const startedAt = performance.now();
+    const timer = setTimeout(() => dispatch({ type: 'tick', runId, seq }), beat.current.remaining);
+    return () => {
+      clearTimeout(timer);
+      beat.current.remaining = Math.max(0, beat.current.remaining - (performance.now() - startedAt));
+    };
+  }, [delay, runId, seq, paused]);
 
-  useEffect(() => clear, [clear]);
-
-  const advance = useCallback(() => {
-    if (!canAdvance(state) || timer.current) return;
-    dispatch({ type: 'busy', value: true });
-    timer.current = setTimeout(() => {
-      timer.current = undefined;
-      dispatch({ type: 'advance' });
-    }, SIM_DELAY);
-  }, [state]);
-
+  const control = useCallback(() => dispatch({ type: 'control' }), []);
+  const togglePause = useCallback(() => dispatch({ type: 'togglePause' }), []);
   const select = useCallback((stage: StageId) => dispatch({ type: 'select', stage }), []);
   const setMode = useCallback((mode: PublishingMode) => dispatch({ type: 'setMode', mode }), []);
-  const reset = useCallback(
-    (next?: Scenario) => {
-      clear();
-      dispatch({ type: 'reset', scenario: next });
-    },
-    [clear],
-  );
+  const reset = useCallback((next?: Scenario) => dispatch({ type: 'reset', scenario: next }), []);
 
-  return { state, advance, select, setMode, reset, canAdvance: canAdvance(state) };
+  return { state, control, togglePause, select, setMode, reset };
 }

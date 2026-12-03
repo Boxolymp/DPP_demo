@@ -1,4 +1,6 @@
-import type { StageId, StepDetail, StepWorkspace, WorkspaceRow } from './types';
+import { INTEGRATION_TODOS } from './integration/todos';
+import { REG_TODOS } from './regulatory/todos';
+import type { StageId, StepDetail, StepWorkspace } from './types';
 
 /**
  * Zentraler Demo-Datensatz (Mock). Alle Zahlen sind illustrative Beispielwerte
@@ -40,14 +42,13 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { agent: 'trigger', text: 'Neues Produkt registrieren:', bold: 'Battery X-200', sources: ['pdm'], tag: 'PDM', tagTone: 'info' },
       { agent: 'trigger', text: 'DPP-Prozessinstanz starten', tag: 'Demo-Run', tagTone: 'neutral' },
     ],
-    primaryAction: 'Anforderungen ermitteln',
   },
   '01': {
     title: 'Policy Automation – Anforderungen bestimmen',
     icon: 'atom',
     headTone: 'warn',
     assignment:
-      'Ermittle die geltenden DPP-Anforderungen für das Produkt Battery X-200 und die Rolle des Unternehmens.',
+      'Ermittle für die Battery X-200 und das Unternehmen, welche Batteriepass-Anforderungen gelten – warum, ab wann und wer verantwortlich ist.',
     hubTitle: 'Policy Automation',
     hubSublabel: 'Regeln · Prüfung · Ableitung',
     hubIcon: 'paragraph',
@@ -61,87 +62,46 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
     data: [
       { id: 'pdm', label: 'Produktstammblatt', sublabel: 'PDM · Battery X-200', icon: 'database' },
       { id: 'company', label: 'Unternehmensprofil', sublabel: 'Rolle · Märkte · Organisation', icon: 'factory' },
-      { id: 'law', label: 'Rechtsgrundlagen', sublabel: 'EU-Batterieverordnung (EU) 2023/1542', icon: 'scale' },
+      { id: 'law', label: 'Rechtsquellen', sublabel: 'EUR-Lex · Amtsblatt (simuliert)', icon: 'scale' },
+      { id: 'rules', label: 'Regelbasis Batteriepass', sublabel: 'Policy & Rule Engine', icon: 'command', badge: 'v2.1' },
     ],
-    tasks: [
-      { agent: 'product', text: 'Produktstammblatt öffnen:', bold: 'Battery X-200', sources: ['pdm'], tag: 'PDM', tagTone: 'info' },
-      { agent: 'product', text: 'Produkt klassifizieren:', bold: 'Elektrofahrzeugbatterie (EV)', sources: ['pdm'] },
-      {
-        agent: 'company',
-        text: 'Unternehmenskontext ermitteln:',
-        bold: 'OEM, Inverkehrbringen in der EU',
-        sources: ['company'],
-        tag: 'Unternehmensprofil',
-        tagTone: 'ok',
-      },
-      {
-        agent: 'regulatory',
-        text: 'Rechtsgrundlagen identifizieren: Art. 77, 78, Anhang XIII',
-        sources: ['law'],
-        tag: 'EU 2023/1542',
-        tagTone: 'active',
-      },
-      { agent: 'regulatory', text: 'Anwendbare Datenanforderungen ableiten …', sources: ['law'], live: 'running' },
-      { agent: 'regulatory', text: 'Anforderungskatalog erstellen', live: 'open' },
-    ],
+    tasks: REG_TODOS,
     hubFooter: [
       { label: 'Zugriff', icon: 'shield' },
       { label: 'Prüfung', icon: 'search' },
       { label: 'Protokoll', icon: 'doc' },
       { label: 'Regelwerk', icon: 'command' },
     ],
-    primaryAction: 'Anforderungen ermitteln',
+    demoHint: 'Demo · simulierte Analyse',
   },
   '02': {
     title: 'Data Acquisition & Integration – Produktdaten zusammenführen',
     icon: 'database',
     headTone: 'info',
     assignment:
-      'Erfasse alle erforderlichen Produktdaten für die Battery X-200 aus internen Systemen und von Zulieferern (gemäß Anforderungskatalog).',
+      'Erschließe für jede Datenanforderung aus dem Katalog die führende Quelle und führe die Produktdaten der Battery X-200 zu einem nachvollziehbaren, noch nicht validierten Datensatz mit Lückenliste zusammen.',
     hubTitle: 'Data Acquisition & Integration',
-    hubSublabel: 'Abruf · Empfang · Speicherung · Datenherkunft',
+    hubSublabel: 'Abruf · Zuordnung · Konsolidierung · Datenherkunft',
     hubIcon: 'database',
     workersLabel: 'Integrations-Services',
-    dataLabel: 'Interne Quellen & Lieferkette',
+    dataLabel: 'Katalog & Quellsysteme',
     workers: [
-      { id: 'connector', label: 'Connector intern', sublabel: 'eigener Wertschöpfungsanteil', kind: 'service', tone: 'blue' },
-      { id: 'gateway', label: 'Supplier Gateway', sublabel: 'externer Wertschöpfungsanteil', kind: 'service', tone: 'green' },
-      { id: 'mapping', label: 'Mapping-Agent', sublabel: 'Zuordnung zum Katalog', kind: 'agent', tone: 'violet' },
-      { id: 'staging', label: 'Staging-Service', sublabel: 'Rohdaten & Herkunft', kind: 'service', tone: 'blue' },
+      { id: 'mapping', label: 'Mapping-Agent', sublabel: 'Anforderung → Quelle → Owner', kind: 'agent', tone: 'violet' },
+      { id: 'connector', label: 'Connector intern', sublabel: 'PDM · ERP · Excel', kind: 'service', tone: 'blue' },
+      { id: 'gateway', label: 'Supplier Gateway', sublabel: 'SCM / SRM', kind: 'service', tone: 'green' },
+      { id: 'pcf', label: 'PCF-Provider', sublabel: 'Ergebnis oder Berechnungsbedarf', kind: 'service', tone: 'orange' },
+      { id: 'staging', label: 'Staging-Service', sublabel: 'Konsolidierung & Herkunft', kind: 'service', tone: 'blue' },
     ],
     data: [
-      { id: 'pdm', label: 'PDM / PLM', sublabel: 'Produktstruktur (BOM), Stammdaten', icon: 'database' },
-      { id: 'erp', label: 'ERP / MES', sublabel: 'Fertigung, Material, Prozesse', icon: 'factory' },
-      { id: 'lca', label: 'LCA / QM', sublabel: 'Umwelt- & Emissionsdaten', icon: 'leaf' },
-      { id: 'dataspace', label: 'Datenräume', sublabel: 'standardisierter Austausch', icon: 'globe' },
-      { id: 'portal', label: 'Supplier Portal', sublabel: 'Datenbereitstellung für Zulieferer', icon: 'truck' },
-      { id: 'upload', label: 'File Upload', sublabel: 'z. B. Excel, CSV, JSON, PDF', icon: 'box' },
+      { id: 'catalog', label: 'Anforderungskatalog', sublabel: 'aus Stufe 01', icon: 'doc', badge: 'v1.2' },
+      { id: 'pdm', label: 'PDM / PLM', sublabel: 'CONTACT CDB · REST (Mock)', icon: 'database' },
+      { id: 'erp', label: 'ERP', sublabel: 'Artikel, Werk, Charge (Mock)', icon: 'factory' },
+      { id: 'scm', label: 'SCM / SRM', sublabel: 'Lieferanten & Nachweise (Mock)', icon: 'truck' },
+      { id: 'excel', label: 'Excel-Import', sublabel: 'XLSX mit Spaltenmapping (Mock)', icon: 'layers' },
+      { id: 'lca', label: 'LCA / PCF', sublabel: 'perspektivisch openLCA (Mock)', icon: 'leaf' },
     ],
-    tasks: [
-      {
-        agent: 'connector',
-        text: 'Verbindung zu internen Systemen herstellen und Daten abrufen',
-        sources: ['pdm', 'erp', 'lca'],
-        tag: 'PDM · ERP · LCA',
-        tagTone: 'info',
-      },
-      {
-        agent: 'gateway',
-        text: 'Zuliefererdaten empfangen (Datenraum, Upload, Supplier Portal)',
-        sources: ['dataspace', 'upload', 'portal'],
-        tag: 'Lieferkette',
-        tagTone: 'ok',
-      },
-      {
-        agent: 'mapping',
-        text: 'Daten gemäß Anforderungskatalog zusammenführen und zuordnen',
-        sources: ['pdm'],
-        tag: 'Staging',
-        tagTone: 'active',
-      },
-      { agent: 'staging', text: 'Daten bereitstellen für Vollständigkeitsprüfung …', live: 'running' },
-    ],
-    primaryAction: 'Vollständigkeit prüfen',
+    tasks: INTEGRATION_TODOS,
+    demoHint: 'Demo · simulierte Datenquellen',
   },
   '03': {
     title: 'Data Request – Daten nachfordern',
@@ -166,12 +126,11 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
     ],
     tasks: [
       { agent: 'request', text: 'Fehlende Datenpunkte identifizieren:', bold: '2 offen', sources: ['catalog'], tag: 'Katalog v1.2', tagTone: 'warn' },
-      { agent: 'request', text: 'Zuständigkeit ermitteln:', bold: 'Supplier S-14 · LCA / QM', sources: ['lca'] },
+      { agent: 'request', text: 'Zuständigkeit ermitteln:', bold: 'Supplier S-14 · LCA / QM', sources: ['lca'], duration: 'simple' },
       { agent: 'request', text: 'Nachforderung erzeugen (simuliert)', sources: ['portal'], tag: 'Supplier Portal', tagTone: 'info' },
-      { agent: 'tracking', text: 'Eingang und Frist überwachen (illustrativ) …', sources: ['portal'], live: 'running' },
-      { agent: 'tracking', text: 'Eingang an Schritt 02 melden', live: 'open' },
+      { agent: 'tracking', text: 'Eingang und Frist überwachen (illustrativ)', sources: ['portal'] },
+      { agent: 'tracking', text: 'Eingang an Schritt 02 melden', duration: 'simple' },
     ],
-    primaryAction: 'Antwort simulieren',
   },
   '04': {
     title: 'Data Quality & Validation – Qualität & Plausibilität prüfen',
@@ -198,14 +157,13 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
     ],
     tasks: [
       { agent: 'identity', text: 'Daten mit Anforderungskatalog (v1.2) abgeglichen', sources: ['catalog', 'raw'], tag: 'Policy Automation', tagTone: 'active' },
-      { agent: 'identity', text: 'Einheiten harmonisiert:', bold: '480.000 g → 480 kg', sources: ['raw'] },
-      { agent: 'versions', text: 'PCF-Version und Methodik geprüft (Rev. 03, ISO 14067)', sources: ['pcf'], tag: 'PCF / LCA', tagTone: 'ok' },
+      { agent: 'identity', text: 'Einheiten harmonisiert:', bold: '480.000 g → 480 kg', sources: ['raw'], duration: 'simple' },
+      { agent: 'versions', text: 'PCF-Version und Methodik geprüft (Rev. 03, ISO 14067)', sources: ['pcf'], tag: 'PCF / LCA', tagTone: 'ok', duration: 'intensive' },
       { agent: 'calculation', text: 'Redundanzen erkannt und konsolidiert (6 → 1)', sources: ['raw'], tag: 'Regeln', tagTone: 'info' },
-      { agent: 'calculation', text: 'Berechnungen durchgeführt (z. B. Gesamtmasse: 480 kg)', sources: ['bom'], tag: 'Calculation', tagTone: 'info' },
+      { agent: 'calculation', text: 'Berechnungen durchgeführt (z. B. Gesamtmasse: 480 kg)', sources: ['bom'], tag: 'Calculation', tagTone: 'info', duration: 'simple' },
       { agent: 'validation', text: 'Plausibilität geprüft (Wertebereiche, Summen, Abhängigkeiten)', sources: ['raw', 'bom'], tag: 'Regeln', tagTone: 'info' },
-      { agent: 'validation', text: 'Datenqualität bestätigt und für die Product Data Foundation freigegeben', tag: 'Freigabe', tagTone: 'ok' },
+      { agent: 'validation', text: 'Datenqualität bestätigt und für die Product Data Foundation freigegeben', tag: 'Freigabe', tagTone: 'ok', duration: 'simple' },
     ],
-    primaryAction: 'Daten freigeben & DPP erzeugen',
   },
   '05': {
     title: 'Exception Handling – Abweichung prüfen',
@@ -230,12 +188,11 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
     ],
     tasks: [
       { agent: 'conflict', text: 'Konflikt und betroffene Regel anzeigen:', bold: 'Masse-Plausibilität', tag: '1 Konflikt', tagTone: 'warn' },
-      { agent: 'conflict', text: 'Belegte Alternativen gegenüberstellen:', bold: 'PDM 40 kg ↔ Lieferant 42 kg', sources: ['pdm', 'supplier'] },
+      { agent: 'conflict', text: 'Belegte Alternativen gegenüberstellen:', bold: 'PDM 40 kg ↔ Lieferant 42 kg', sources: ['pdm', 'supplier'], duration: 'intensive' },
       { agent: 'expert', text: 'Beleg prüfen:', bold: 'Lieferschein S-07', sources: ['evidence'] },
-      { agent: 'expert', text: 'Gültigen Wert festlegen und begründen …', live: 'running' },
-      { agent: 'expert', text: 'Entscheidung und Herkunft protokollieren', sources: ['audit'], live: 'open' },
+      { agent: 'expert', text: 'Gültigen Wert festlegen und begründen' },
+      { agent: 'expert', text: 'Entscheidung und Herkunft protokollieren', sources: ['audit'], duration: 'simple' },
     ],
-    primaryAction: 'Entscheidung dokumentieren',
   },
   '06': {
     title: 'DPP Structuring & Publishing – DPP erzeugen',
@@ -260,9 +217,9 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { id: 'templates', label: 'DPP-Submodellvorlagen', sublabel: 'AAS / IDTA', icon: 'layers', badge: 'v03' },
     ],
     tasks: [
-      { agent: 'template', text: 'Template auswählen:', bold: 'DPP & Domäne Batterie', sources: ['templates'], tag: 'IDTA', tagTone: 'info' },
+      { agent: 'template', text: 'Template auswählen:', bold: 'DPP & Domäne Batterie', sources: ['templates'], tag: 'IDTA', tagTone: 'info', duration: 'simple' },
       { agent: 'mapping', text: 'Attribute auf AAS-Submodelle abbilden', sources: ['foundation'] },
-      { agent: 'template', text: 'Semantic IDs aus freigegebener Vorlage übernehmen', sources: ['templates'] },
+      { agent: 'template', text: 'Semantic IDs aus freigegebener Vorlage übernehmen', sources: ['templates'], duration: 'simple' },
       { agent: 'builder', text: 'AAS-Submodelle erzeugen:', bold: 'Product, Material, PCF, EoL', sources: ['foundation'], tag: 'AAS', tagTone: 'active' },
       { agent: 'validator', text: 'Schema validieren (AAS / IDTA, DPP-Anforderungen)', sources: ['catalog', 'templates'], tag: 'Schema', tagTone: 'ok' },
     ],
@@ -271,7 +228,6 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { label: 'DPP Service', sublabel: 'bereitstellen & hosten', icon: 'qr', tone: 'warn', badge: 'Pflicht' },
       { label: 'Datenraum', sublabel: 'B2B, z. B. Catena-X', icon: 'link', tone: 'neutral', badge: 'Optional' },
     ],
-    primaryAction: 'DPP bereitstellen',
   },
   '07': {
     title: 'DPP Bereitstellung – DPP bereitstellen',
@@ -298,14 +254,13 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { id: 'dataspace', label: 'Datenraum (Catena-X)', sublabel: 'B2B-Kanal', icon: 'link', badge: 'Optional' },
     ],
     tasks: [
-      { agent: 'hosting', text: 'DPP an gewählte Bereitstellungslösung übergeben', sources: ['service'], tag: 'Publishing', tagTone: 'active' },
-      { agent: 'validator', text: 'AAS-Struktur und Datenmodell validieren', tag: 'AAS / IDTA', tagTone: 'info' },
+      { agent: 'hosting', text: 'DPP an gewählte Bereitstellungslösung übergeben', sources: ['service'], tag: 'Publishing', tagTone: 'active', duration: 'simple' },
+      { agent: 'validator', text: 'AAS-Struktur und Datenmodell validieren', tag: 'AAS / IDTA', tagTone: 'info', duration: 'simple' },
       { agent: 'registry', text: 'Registrierung bei der EU DPP Registry durchführen (simuliert)', sources: ['registry'], tag: 'EU Registry', tagTone: 'ok' },
       { agent: 'hosting', text: 'DPP bereitstellen (Demo-URL & QR-Code erzeugen)', sources: ['service', 'carrier'], tag: 'Hosting', tagTone: 'ok' },
-      { agent: 'dataspace', text: 'Datenraumanbindung aktivieren (Catena-X, optional)', sources: ['dataspace'], tag: 'Dataspace', tagTone: 'info' },
+      { agent: 'dataspace', text: 'Datenraumanbindung aktivieren (Catena-X, optional)', sources: ['dataspace'], tag: 'Dataspace', tagTone: 'info', duration: 'simple' },
       { agent: 'verify', text: 'Erreichbarkeit, Zugriffsrechte und Version prüfen', sources: ['registry', 'service', 'carrier'], tag: 'Verification', tagTone: 'ok' },
     ],
-    primaryAction: 'DPP veröffentlichen',
   },
   published: {
     title: 'DPP Publishing Overview',
@@ -342,25 +297,8 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
     ],
     banner: 'Alle Publikationsschritte erfolgreich abgeschlossen (simuliert)',
     showEventLog: true,
-    primaryAction: 'Produktpass ansehen',
   },
 };
-
-/** Relevante Produktinformationen (references/01-policy-automation.png). */
-const PRODUCT_INFO_ROWS: WorkspaceRow[] = [
-  { label: 'Batteriekategorie', value: 'Elektrofahrzeugbatterie (EV)', tone: 'ok', icon: 'battery' },
-  { label: 'Nennkapazität', value: DEMO_PRODUCT.capacity, tone: 'ok', icon: 'bolt' },
-  { label: 'Batteriemasse', value: DEMO_PRODUCT.mass, tone: 'ok', icon: 'weight' },
-  { label: 'Batteriechemie', value: DEMO_PRODUCT.chemistry, tone: 'ok', icon: 'flask' },
-  { label: 'Wiederaufladbar', value: 'Ja', tone: 'ok', icon: 'recycle' },
-  { label: 'Produktstruktur (BOM)', value: 'Verfügbar', tone: 'ok', icon: 'layers' },
-];
-
-/** Bekannte Werte werden nicht erneut erfragt, nur fehlender Kontext (Spec §5.1). */
-const MISSING_CONTEXT_ROWS: WorkspaceRow[] = [
-  { label: 'Geplantes Inverkehrbringen', value: 'Bitte angeben', tone: 'warn' },
-  { label: 'Zielmarkt', value: 'Bitte angeben', tone: 'warn' },
-];
 
 /** Rechter Arbeitsplatz je Stage. */
 export const STEP_WORKSPACE: Record<StageId, StepWorkspace> = {
@@ -374,81 +312,19 @@ export const STEP_WORKSPACE: Record<StageId, StepWorkspace> = {
       { label: 'Produktgruppe', value: DEMO_PRODUCT.group },
       { label: 'Revision', value: DEMO_PRODUCT.revision },
     ],
-    note: 'Prozessinstanz bereit. Starte den DPP-Prozess, um die Anforderungen zu ermitteln.',
+    note: 'Prozessinstanz bereit. „Demo starten“ oben rechts startet die erste Stufe.',
   },
   '01': {
-    title: 'Produktakte & Arbeitsplatz',
-    tabs: ['Produktkontext', 'Unternehmen', 'Regulatorik', 'Ergebnis'],
-    source: { label: 'Produktstammblatt', sub: 'Quelle: PDM · Rev. 03' },
-    productMeta: [
-      { label: 'Produkt-ID', value: DEMO_PRODUCT.id },
-      { label: 'Produktgruppe', value: 'Batterie' },
-      { label: 'Produktart', value: DEMO_PRODUCT.type },
-    ],
-    rowsTitle: 'Relevante Produktinformationen',
-    rows: PRODUCT_INFO_ROWS,
-    panels: {
-      Produktkontext: {
-        title: 'Relevante Produktinformationen',
-        style: 'plain',
-        rows: PRODUCT_INFO_ROWS,
-        attentionTitle: 'Fehlende Kontextinformationen',
-        attention: MISSING_CONTEXT_ROWS,
-      },
-      Unternehmen: {
-        title: 'Unternehmensprofil',
-        style: 'plain',
-        rows: [
-          { label: 'Lieferkettenposition', value: 'OEM (Zusammenführung der Lieferkette)', tone: 'ok', icon: 'factory' },
-          { label: 'Absatzmarkt', value: 'EU', tone: 'ok', icon: 'globe' },
-          { label: 'Regulatorische Rolle', value: 'vorläufig – Inverkehrbringen offen', tone: 'warn', icon: 'scale' },
-        ],
-        attentionTitle: 'Fehlende Kontextinformationen',
-        attention: MISSING_CONTEXT_ROWS,
-        note: 'Die rechtliche Verantwortung wird getrennt von der Lieferkettenposition bestimmt.',
-      },
-      Regulatorik: {
-        title: 'Rechtsgrundlagen',
-        style: 'plain',
-        rows: [
-          { label: 'Regelwerk', value: 'EU-Batterieverordnung (EU) 2023/1542', tone: 'ok', icon: 'scale' },
-          { label: 'Bestimmungen', value: 'Art. 77, 78, Anhang XIII', tone: 'ok', icon: 'paragraph' },
-          { label: 'Regelwerksstand', value: 'v1.2 (illustrativ)', icon: 'clock' },
-          { label: 'Kundenanforderungen', value: 'getrennt geführt · nicht angebunden', icon: 'doc' },
-        ],
-        note: 'Illustrative Zuordnung, keine Rechtsprüfung. Verbindliche Aussagen erfordern ein fachlich geprüftes Regelwerk.',
-      },
-      Ergebnis: {
-        title: 'Anforderungskatalog v1.2 (Auszug)',
-        style: 'plain',
-        pendingUntilDone:
-          'Der Anforderungskatalog entsteht mit „Anforderungen ermitteln“. Solange Zielmarkt und Inverkehrbringen offen sind, gilt er nur als vorläufig.',
-        rows: [
-          { label: 'REQ-01 · Produktidentifikation', value: 'anwendbar · Anhang XIII', tone: 'ok', icon: 'qr' },
-          { label: 'REQ-02 · Kategorie & Chemie', value: 'anwendbar · Anhang XIII', tone: 'ok', icon: 'flask' },
-          { label: 'REQ-03 · CO₂-Fußabdruck (PCF)', value: 'anwendbar · Anhang XIII', tone: 'ok', icon: 'leaf' },
-          { label: 'REQ-04 · Materialzusammensetzung', value: 'anwendbar · Anhang XIII', tone: 'ok', icon: 'layers' },
-          { label: 'REQ-05 · Zugriffsrechte', value: 'anwendbar · Art. 78', tone: 'ok', icon: 'lock' },
-        ],
-        note: 'Illustrativer Auszug: Anforderungs-ID, Datenpunkt, Anwendbarkeit und Quelle. Keine Rechtsprüfung.',
-      },
-    },
+    // Eigene Ansicht (RegulatoryResult): kumulativ entstehende Befunde aus derselben Bewertung wie die Mitte.
+    title: 'Ergebnis der regulatorischen Analyse',
+    tabs: [],
+    rows: [],
   },
   '02': {
-    title: 'Produktakte & Datenstatus',
-    tabs: ['Datenübersicht', 'Quellen & Anbindung', 'Lieferkette', 'DPP-Fortschritt'],
-    source: { label: 'Rolle: OEM', sub: 'Zusammenführung der Lieferkette' },
-    headline: { text: 'Datenbeschaffung · 76 %', sub: 'Interne 56 % · Externe 20 % · 24 % ausstehend', tone: 'info' },
-    rowsTitle: 'Angeschlossene Quellen',
-    rows: [
-      { label: 'PDM / PLM', value: 'Verbunden', tone: 'ok' },
-      { label: 'ERP / MES', value: 'Verbunden', tone: 'ok' },
-      { label: 'LCA / QM', value: 'Verbunden', tone: 'ok' },
-      { label: 'Datenraum (Lieferanten)', value: 'Aktiv', tone: 'ok' },
-      { label: 'Supplier Portal', value: 'Aktiv', tone: 'ok' },
-      { label: 'File Upload (Excel/CSV/PDF)', value: 'Verfügbar', tone: 'neutral' },
-    ],
-    note: 'Rohdaten / Staging – noch keine finale Harmonisierung oder Validierung in diesem Schritt.',
+    // Eigene Ansicht (IntegrationResult): kumulativ aus demselben Datensatz wie die Mitte.
+    title: 'Ergebnis der Datenkonsolidierung',
+    tabs: [],
+    rows: [],
   },
   '03': {
     title: 'Produktakte & Nachforderung',
@@ -519,6 +395,6 @@ export const STEP_WORKSPACE: Record<StageId, StepWorkspace> = {
       tone: 'ok',
     },
     rows: [], // eigene Ansicht in PublishedWorkspace (Kanäle, Pass, Zugriffe aus dem Run)
-    note: 'Simulierte Veröffentlichung – keine echte Registrierung, URL oder QR-Freigabe. „Demo neu starten“ setzt nur den lokalen Zustand zurück.',
+    note: 'Simulierte Veröffentlichung – keine echte Registrierung, URL oder QR-Freigabe. Ein Szenariowechsel oder Neuladen setzt nur den lokalen Zustand zurück.',
   },
 };

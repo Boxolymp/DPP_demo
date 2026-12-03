@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { STEP_DETAIL, STEP_WORKSPACE } from './fixtures';
-import { taskStates, usedSources, workingAgent } from './tasks';
+import { STEP_DETAIL } from './fixtures';
+import { REG_TODO_VIEWS } from './regulatory/mock';
+import { RESULT_BLOCKS } from './regulatory/view';
+import { usedSources, workingAgent, type TaskState } from './tasks';
+import { todoDuration } from './timing';
 
 describe('Hub-Inhalte je Schritt', () => {
   for (const [stage, d] of Object.entries(STEP_DETAIL)) {
@@ -24,44 +27,55 @@ describe('Hub-Inhalte je Schritt', () => {
   }
 });
 
-describe('Aufgabenzustände (Was das System gerade tut)', () => {
+describe('Stufe 01 – Anforderungen bestimmen (R01–R09)', () => {
   const tasks = STEP_DETAIL['01'].tasks;
 
-  it('Schritt 01 live entspricht dem Vorbild: 4 erledigt, 1 läuft, 1 offen', () => {
-    expect(taskStates(tasks, 'live')).toEqual(['done', 'done', 'done', 'done', 'running', 'open']);
+  it('ersetzt die To-do-Liste durch die neun fachlichen Schritte in Reihenfolge', () => {
+    expect(tasks.map((t) => t.id)).toEqual(['R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08', 'R09']);
   });
 
-  it('der arbeitende Agent ist der Besitzer der laufenden Aufgabe', () => {
-    expect(workingAgent(tasks, taskStates(tasks, 'live'))).toBe('regulatory');
+  it('netto 90 s Präsentationsdauer, je To-do konfiguriert', () => {
+    expect(tasks.map((t) => todoDuration(t.duration))).toEqual([5000, 10000, 10000, 8000, 12000, 15000, 12000, 10000, 8000]);
   });
 
-  it('abgeschlossen: alles erledigt; Vorschau: alles offen und keine Daten genutzt', () => {
-    expect(new Set(taskStates(tasks, 'done'))).toEqual(new Set(['done']));
-    const preview = taskStates(tasks, 'preview');
-    expect(new Set(preview)).toEqual(new Set(['open']));
-    expect(usedSources(tasks, preview).size).toBe(0);
+  it('jedes To-do hat Befunde und eine Kurzfassung', () => {
+    for (const t of tasks) {
+      const v = REG_TODO_VIEWS[t.id!];
+      expect(v.findings.length).toBeGreaterThan(0);
+      expect(v.summary).not.toBe('');
+    }
   });
 
-  it('ohne explizite Momentaufnahme läuft im aktiven Schritt die letzte Aufgabe', () => {
-    const states = taskStates(STEP_DETAIL['07'].tasks, 'live');
-    expect(states[states.length - 1]).toBe('running');
-    expect(states.filter((s) => s === 'running')).toHaveLength(1);
+  it('Ergebnisblöcke hängen nur an vorhandenen To-dos', () => {
+    const ids = new Set(tasks.map((t) => t.id));
+    for (const b of RESULT_BLOCKS) for (const dep of b.dependsOnTodoIds) expect(ids).toContain(dep);
   });
 
-  it('genutzte Daten: alle laufenden/erledigten, beim Filter nur die des Agenten', () => {
-    const states = taskStates(tasks, 'live');
-    expect(usedSources(tasks, states)).toEqual(new Set(['pdm', 'company', 'law']));
-    expect(usedSources(tasks, states, 'company')).toEqual(new Set(['company']));
+  it('keine Erfüllungs- oder Konformitätsbehauptung in den Befunden', () => {
+    const text = JSON.stringify(REG_TODO_VIEWS);
+    expect(text).not.toMatch(/rechtskonform|zertifiziert|Compliance erfüllt|konform\b/i);
   });
 });
 
-describe('Arbeitsplatz Schritt 01', () => {
-  it('jeder Tab hat einen echten Inhalt', () => {
-    const ws = STEP_WORKSPACE['01'];
-    for (const tab of ws.tabs) expect(ws.panels?.[tab]).toBeDefined();
+describe('Aufgabenzustände (Was das System gerade tut)', () => {
+  const tasks = STEP_DETAIL['01'].tasks;
+  const at = (running: number): TaskState[] => tasks.map((_, i) => (i < running ? 'done' : i === running ? 'running' : 'open'));
+
+  it('der arbeitende Agent ist der Besitzer der laufenden Aufgabe', () => {
+    expect(workingAgent(tasks, at(0))).toBe('product');
+    expect(workingAgent(tasks, at(2))).toBe('company');
+    expect(workingAgent(tasks, at(5))).toBe('regulatory');
   });
 
-  it('das Ergebnis (Anforderungskatalog) erscheint erst nach Abschluss', () => {
-    expect(STEP_WORKSPACE['01'].panels?.Ergebnis?.pendingUntilDone).toBeTruthy();
+  it('ohne laufende Aufgabe: zuletzt erledigte, vor dem Start keiner', () => {
+    expect(workingAgent(tasks, tasks.map(() => 'done'))).toBe('regulatory');
+    expect(workingAgent(tasks, tasks.map(() => 'open'))).toBeNull();
+  });
+
+  it('genutzte Daten: nur laufende/erledigte Aufgaben, beim Filter nur die des Agenten', () => {
+    expect(usedSources(tasks, at(0))).toEqual(new Set(['pdm']));
+    expect(usedSources(tasks, at(3))).toEqual(new Set(['pdm', 'company', 'rules', 'law']));
+    expect(usedSources(tasks, at(3), 'company')).toEqual(new Set(['company']));
+    expect(usedSources(tasks, tasks.map(() => 'open')).size).toBe(0);
   });
 });

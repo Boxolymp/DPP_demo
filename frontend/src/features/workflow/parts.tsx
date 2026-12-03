@@ -1,37 +1,8 @@
 import { Icon } from '../../components/ui/Icon';
 import type { WorkflowEvent, WorkspaceRow } from './types';
 
-/**
- * Wert-Zeilen. chip: Wert als Status-Chip; plain (Vorbild 01): Symbol, Text und
- * grüner Statuskreis, offene Angaben als oranger Hinweis. Status nie nur über Farbe.
- */
-export function Rows({ rows, variant = 'chip' }: { rows: WorkspaceRow[]; variant?: 'chip' | 'plain' }) {
-  if (variant === 'plain') {
-    return (
-      <dl className="wf-rows wf-rows--plain">
-        {rows.map((r) => (
-          <div key={r.label} className={`wf-row wf-row--${r.tone ?? 'neutral'}`}>
-            <dt>
-              <span className="wf-row__icon" aria-hidden="true">
-                {r.tone === 'warn' ? <Icon name="info" size={17} /> : r.icon ? <Icon name={r.icon} size={17} /> : null}
-              </span>
-              {r.label}
-            </dt>
-            <dd>
-              {r.tone === 'warn' ? (
-                <span className="wf-chip wf-chip--warn">{r.value}</span>
-              ) : (
-                <span className="wf-row__val">{r.value}</span>
-              )}
-              {r.tone === 'ok' && (
-                <span className="wf-okdot" role="img" aria-label="vorhanden"><Icon name="check" size={12} /></span>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    );
-  }
+/** Wert-Zeilen mit Status-Chip; Status nie nur über Farbe (Symbol + Text). */
+export function Rows({ rows }: { rows: WorkspaceRow[] }) {
   return (
     <dl className="wf-rows">
       {rows.map((r) => (

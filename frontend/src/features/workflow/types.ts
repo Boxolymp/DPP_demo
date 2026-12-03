@@ -1,4 +1,5 @@
 import type { IconName } from '../../components/ui/Icon';
+import type { TodoWeight } from './timing';
 
 /** Nummerierte Hauptschritte des DPP-Prozesses (03/05 sind Ausnahmezweige). */
 export type StepId = '01' | '02' | '03' | '04' | '05' | '06' | '07';
@@ -47,8 +48,6 @@ export interface WorkflowDemoState {
     dataspace: ChannelStatus;
     verification: ChannelStatus;
   };
-  /** Läuft gerade eine simulierte Verarbeitung (Button gesperrt). */
-  busy: boolean;
   events: WorkflowEvent[];
   simulated: boolean;
 }
@@ -68,6 +67,8 @@ export type WorkerKind = 'agent' | 'service' | 'human';
 
 /** Eintrag in "Was das System gerade tut", z. B. "Produktstammblatt öffnen:" + "Battery X-200". */
 export interface AgentTask {
+  /** Stabile To-do-ID (z. B. "R01"), falls es Detailbefunde gibt. */
+  id?: string;
   /** Ausführender Agent (Worker-ID). */
   agent: string;
   text: string;
@@ -77,8 +78,15 @@ export interface AgentTask {
   sources?: string[];
   tag?: string;
   tagTone?: CockpitTone;
-  /** Momentaufnahme im aktiven Schritt (wie im Vorbild); ohne Angabe erledigt. */
-  live?: 'running' | 'open';
+  /** Präsentationsdauer: ms oder Gewichtung; Standard siehe timing.ts. */
+  duration?: number | TodoWeight;
+}
+
+/** Einzelbefund in der Inline-Detailansicht eines To-dos. */
+export interface Finding {
+  label: string;
+  value: string;
+  tone?: CockpitTone;
 }
 
 export type AgentTone = 'violet' | 'blue' | 'green' | 'orange';
@@ -129,27 +137,14 @@ export interface StepDetail {
   banner?: string;
   /** Zusätzlich das kumulierte Ereignisprotokoll des Runs zeigen (Abschluss). */
   showEventLog?: boolean;
-  primaryAction: string;
+  /** Sichtbarer Simulationshinweis über der Aufgabenliste. */
+  demoHint?: string;
 }
 
 export interface WorkspaceRow {
   label: string;
   value: string;
   tone?: CockpitTone;
-  icon?: IconName;
-}
-
-/** Inhalt eines Tabs im rechten Arbeitsplatz. */
-export interface TabPanel {
-  title?: string;
-  /** plain: Wert als Text + Statuskreis (Vorbild 01); chip: Wert als Status-Chip. */
-  style?: 'plain' | 'chip';
-  rows: WorkspaceRow[];
-  attentionTitle?: string;
-  attention?: WorkspaceRow[];
-  note?: string;
-  /** Inhalt erst nach Abschluss des Schritts; vorher dieser Hinweis. */
-  pendingUntilDone?: string;
 }
 
 export interface StepWorkspace {
@@ -157,10 +152,6 @@ export interface StepWorkspace {
   tabs: string[];
   /** Produkt-Unterkarte (Quelle, z. B. "Produktstammblatt · PDM · Rev. 03"). */
   source?: { label: string; sub: string };
-  /** Angaben in der Produktkarte; Standard: Produkt-ID, Produktgruppe, Revision. */
-  productMeta?: { label: string; value: string }[];
-  /** Echte Tab-Inhalte; ohne Eintrag zeigt der Tab die Standardliste. */
-  panels?: Record<string, TabPanel>;
   /** Überschrift der Hauptliste (z. B. "Relevante Produktinformationen"). */
   rowsTitle?: string;
   headline?: { text: string; sub: string; tone: CockpitTone };
