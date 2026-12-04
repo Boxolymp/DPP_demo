@@ -68,8 +68,8 @@ describe('Bewertung des Demo-Szenarios', () => {
   });
 
   it('Katalog an Produkt, Revision, Unternehmen, Markt und Stichtag gebunden; Zahlen stimmen', () => {
-    expect(a.catalogId).toBe('KAT-BAT-00200-R03-ORG-DEMO-01-EU');
-    expect(a.contextKey).toContain('ORG-DEMO-01');
+    expect(a.catalogId).toBe('KAT-BAT-00200-R03-ORG-0001-EU');
+    expect(a.contextKey).toContain('ORG-0001');
     expect(a.contextKey).toContain('2026-12-01');
     expect(REG_TODO_VIEWS.R09.summary).toContain(`${a.requirements.length} Anforderungen`);
     expect(REG_TODO_VIEWS.R09.summary).toContain(`${a.openIssues.length} offene Punkte`);

@@ -3,7 +3,6 @@ import { initWorkflow } from '../controller';
 import { STEP_DETAIL } from '../fixtures';
 import { assessRegulatory } from '../regulatory/model';
 import { REG_ASSESSMENT, REG_INPUT } from '../regulatory/mock';
-import { todoDuration } from '../timing';
 import { DATASET_FULL, DATASET_GAPS, datasetFor, integrationInput, VIEWS_FULL } from './mock';
 import { consolidate, countCoverage, COVERAGE_ORDER } from './model';
 import { INTEGRATION_BLOCKS } from './view';
@@ -13,9 +12,8 @@ const attr = (label: string, d = DATASET_FULL) => d.consolidatedAttributes.find(
 describe('Stufe 02 – Ablauf und Inhalte', () => {
   const tasks = STEP_DETAIL['02'].tasks;
 
-  it('zwölf To-dos D01–D12 mit 106 s netto', () => {
+  it('zwölf To-dos D01–D12 in Reihenfolge', () => {
     expect(tasks.map((t) => t.id)).toEqual(['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12']);
-    expect(tasks.reduce((n, t) => n + todoDuration(t.duration), 0)).toBe(106000);
   });
 
   it('jedes To-do hat Befunde; Ergebnisblöcke hängen an vorhandenen To-dos', () => {

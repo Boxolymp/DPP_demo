@@ -170,7 +170,7 @@ export function PdmDirectImport() {
           </div>
         </dl>
         <p className="muted small">
-          Abruf über den lokalen Proxy der Demo (<code>{CDB_PROXY_PREFIX}/…</code>) mit der bestehenden CONTACT-Anmeldung. Antworten sind
+          Abruf über den lokalen Proxy (<code>{CDB_PROXY_PREFIX}/…</code>) mit der bestehenden CONTACT-Anmeldung. Antworten sind
           ungeprüft, bleiben nur auf dieser Seite und werden weder gespeichert noch in die Fachseiten oder den Produktpass übernommen.
         </p>
       </section>

@@ -103,7 +103,7 @@ export function integrationViews(d: ConsolidatedDataset, a: Assessment): Record<
         ...d.sourceRegistry.map((s) => ({ label: s.label, value: `${s.system} · ${s.schema}` })),
         { label: 'Nicht angebunden', value: 'MES, QMS, DMS, EMS, PIM, BMS/IoT, ESG-/CCF-System – im ersten Ausbau nicht vorgesehen', tone: 'neutral' },
       ],
-      summary: `${d.sourceRegistry.length} konfigurierte Quellen (Demo-Konfiguration)`,
+      summary: `${d.sourceRegistry.length} konfigurierte Quellen`,
     },
     D03: {
       findings: [
@@ -117,17 +117,17 @@ export function integrationViews(d: ConsolidatedDataset, a: Assessment): Record<
     D04: {
       findings: d.sourceRegistry.map((s) => ({
         label: s.label,
-        value: `${s.adapter} · ${s.availability === 'available' ? 'erreichbar (simuliert)' : 'nicht erreichbar'} · ${s.readAccess ? 'Leseberechtigung' : 'keine Leseberechtigung'}`,
+        value: `${s.adapter} · ${s.availability === 'available' ? 'erreichbar' : 'nicht erreichbar'} · ${s.readAccess ? 'Leseberechtigung' : 'keine Leseberechtigung'}`,
         tone: s.availability === 'available' && s.readAccess ? ('info' as const) : ('open' as const),
       })),
-      summary: `${d.sourceRuns.filter((r) => r.status === 'read').length}/${d.sourceRegistry.length} Verbindungen verfügbar (simuliert) · nur lesend`,
+      summary: `${d.sourceRuns.filter((r) => r.status === 'read').length}/${d.sourceRegistry.length} Verbindungen verfügbar · nur lesend`,
     },
     D05: { findings: sourceFindings(d, 'pdm'), summary: summaryFor(d, 'pdm') },
     D06: { findings: sourceFindings(d, 'erp'), summary: summaryFor(d, 'erp') },
     D07: { findings: sourceFindings(d, 'scm'), summary: summaryFor(d, 'scm') },
     D08: {
       findings: [
-        { label: 'Datei', value: 'Ergaenzungen.xlsx und Werk_Energie.xlsx (Mock)' },
+        { label: 'Datei', value: 'Ergaenzungen.xlsx und Werk_Energie.xlsx' },
         { label: 'Spaltenmapping', value: 'Spalte → Zielattribut · Einheit · Bezugszeitraum', tone: 'info' },
         ...sourceFindings(d, 'excel'),
       ],
@@ -179,7 +179,7 @@ export function integrationViews(d: ConsolidatedDataset, a: Assessment): Record<
         { label: 'Offene Punkte', value: String(d.openIssues.length), tone: d.openIssues.length ? 'warn' : 'info' },
         {
           label: 'Übergabe',
-          value: d.handover === 'blocked' ? 'blockiert – Nachforderung erforderlich (Schritt 03)' : 'bereit zur fachlichen Validierung (Schritt 04), nicht validiert',
+          value: d.handover === 'blocked' ? 'blockiert – Daten nachfordern erforderlich' : 'bereit für „Qualität & Plausibilität prüfen“, nicht validiert',
           tone: d.handover === 'blocked' ? 'open' : 'info',
         },
       ],

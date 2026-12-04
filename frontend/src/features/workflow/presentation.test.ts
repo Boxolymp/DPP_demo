@@ -6,7 +6,6 @@ import {
   delayOf,
   initCockpit,
   introProgress,
-  stageDuration,
   stageView,
   type CockpitState,
 } from './presentation';
@@ -31,9 +30,9 @@ function play(s: CockpitState) {
 }
 
 describe('Zentraler Workflow-Button', () => {
-  it('Initial "Demo starten", danach gesperrt "In Bearbeitung …"', () => {
+  it('Initial "Workflow starten", danach gesperrt "In Bearbeitung …"', () => {
     const s = initCockpit();
-    expect(controlView(s)).toMatchObject({ label: 'Demo starten', disabled: false });
+    expect(controlView(s)).toMatchObject({ label: 'Workflow starten', disabled: false });
     expect(delayOf(s)).toBeNull(); // kein Timer im Leerlauf
     const running = click(s);
     expect(controlView(running)).toMatchObject({ label: 'In Bearbeitung …', disabled: true });
@@ -120,21 +119,19 @@ describe('Sequenzielle Abarbeitung', () => {
     expect(order).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
-  it('Befunde erscheinen einzeln und nicht vorzeitig', () => {
-    let s = tick(click(initCockpit())); // R01 läuft, noch kein Befund
-    expect(stageView(s, '01').revealed).toBe(0);
+  it('ein Takt je To-do: nach 1 s läuft direkt das nächste, ohne Zwischenstufen für Befunde', () => {
+    let s = tick(click(initCockpit())); // R01 läuft
+    expect(stageView(s, '01').running).toBe(0);
+    expect(delayOf(s)).toBe(TIMING.todo);
     s = tick(s);
-    expect(stageView(s, '01').revealed).toBe(1);
-    s = tick(s);
-    expect(stageView(s, '01').revealed).toBe(2);
+    expect(stageView(s, '01').running).toBe(1);
+    expect(stageView(s, '01').states.slice(0, 2)).toEqual(['done', 'running']);
   });
 
-  it('Taktung aus der zentralen Konfiguration: Stufe 01 netto 90 s, gesamt rund 95 s', () => {
+  it('Taktung aus der zentralen Konfiguration: 1 s je To-do, Stufe 01 gesamt 10,3 s', () => {
     const { waited } = play(click(initCockpit()));
-    const expected = TIMING.stageEnter + 90000 + 8 * TIMING.todoTransition + TIMING.stageComplete;
-    expect(stageDuration('01', initCockpit().run)).toBe(expected);
-    // Rundung je Befund-Intervall: höchstens 1 ms je Takt Abweichung.
-    expect(Math.abs(waited - expected)).toBeLessThan(60);
+    expect(TIMING.todo).toBe(1000);
+    expect(waited).toBe(TIMING.stageEnter + 9 * TIMING.todo + TIMING.stageComplete);
   });
 
   it('veraltete Takte (falsche seq oder runId) werden ignoriert', () => {
@@ -160,9 +157,9 @@ describe('Sequenzielle Abarbeitung', () => {
     const waiting = play(click(idle)).state;
     expect(pauseToggle(waiting)).toBe(waiting);
 
-    const running = tick(tick(click(idle))); // R01 läuft, ein Befund sichtbar
+    const running = tick(tick(click(idle))); // R02 läuft
     const paused = pauseToggle(running);
-    expect(paused.show).toMatchObject({ paused: true, todo: running.show.todo, revealed: 1, seq: running.show.seq });
+    expect(paused.show).toMatchObject({ paused: true, todo: 1, seq: running.show.seq });
     expect(controlView(paused)).toMatchObject({ label: 'Pausiert', kind: 'paused', disabled: true });
     expect(click(paused)).toBe(paused); // Hauptbutton bleibt gesperrt
     expect(tick(paused)).toBe(paused); // kein Takt während der Pause
@@ -170,7 +167,7 @@ describe('Sequenzielle Abarbeitung', () => {
 
     const resumed = pauseToggle(paused);
     expect(resumed.show.paused).toBe(false);
-    expect(stageView(tick(resumed), '01').revealed).toBe(2);
+    expect(stageView(tick(resumed), '01').running).toBe(2);
     // Reset hebt die Pause auf.
     expect(cockpitReducer(paused, { type: 'reset' }).show.paused).toBe(false);
   });
@@ -195,12 +192,12 @@ function fullRun(scenario: Scenario) {
 }
 
 describe('Vollständiger Ablauf bis zur finalen DPP-Ansicht', () => {
-  it('Happy Path: fünf Klicks, danach "Demo abgeschlossen" und Abschlussansicht', () => {
+  it('Happy Path: fünf Klicks, danach "Workflow abgeschlossen" und Abschlussansicht', () => {
     const { s, stages } = fullRun('happy');
     expect(stages).toEqual(['01', '02', '04', '06', '07']);
     expect(s.run.activeStep).toBe('published');
     expect(s.run.selectedStep).toBe('published');
-    expect(controlView(s)).toMatchObject({ label: 'Demo abgeschlossen', disabled: true });
+    expect(controlView(s)).toMatchObject({ label: 'Workflow abgeschlossen', disabled: true });
     expect(click(s)).toBe(s);
     expect(stageView(s, 'published').mode).toBe('done');
   });

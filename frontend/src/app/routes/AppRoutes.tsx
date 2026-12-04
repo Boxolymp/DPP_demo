@@ -11,6 +11,7 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
 const ShowroomPage = lazyPage(() => import('../../features/showroom/ShowroomPage'), 'ShowroomPage');
 const AreaPage = lazy(() => import('../../features/areas/AreaPage').then((m) => ({ default: m.AreaPage })));
 const WorkflowCockpit = lazyPage(() => import('../../features/workflow/WorkflowCockpit'), 'WorkflowCockpit');
+const PassportPage = lazyPage(() => import('../../features/workflow/PassportPage'), 'PassportPage');
 
 /** Je Fachseite genau eine Komponente; eine neue Seite in `PAGES` ohne Eintrag hier ist ein Typfehler. */
 const PAGE_COMPONENTS: Record<PageId, ComponentType> = {
@@ -47,6 +48,8 @@ export function AppRoutes() {
             return <Route key={id} path={id} element={<Page />} />;
           })}
         </Route>
+        {/* Öffentliche Pass-Seite (Ziel des QR-Codes im Workflow-Abschluss): fürs Smartphone, ohne Navigation. */}
+        <Route path="passport/:passportId" element={<PassportPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

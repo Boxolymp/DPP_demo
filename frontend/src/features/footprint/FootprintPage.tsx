@@ -74,7 +74,7 @@ function StageCard({ stageId, index, hasResult, mode, onXray }: { stageId: strin
               <FieldMetric fieldKey="footprint.result.total" />
             </div>
           ) : (
-            <p className="empty">Für diese Phase liegen noch keine Beispieldaten für den Produkt-CO₂-Fußabdruck vor.</p>
+            <p className="empty">Für diese Phase liegen noch keine Daten für den Produkt-CO₂-Fußabdruck vor.</p>
           )}
         </div>
         <div className="stage-card__aside">
@@ -297,7 +297,7 @@ export function FootprintPage() {
                   </div>
                 </SectionCard>
               ) : (
-                <p className="empty">Für diese Phase liegen noch keine Beispieldaten vor. Der Ablauf ist derselbe wie bei der Zellfertigung.</p>
+                <p className="empty">Für diese Phase liegen noch keine Daten vor. Der Ablauf ist derselbe wie bei der Zellfertigung.</p>
               )}
             </div>
             <div className="xray__arrow xray__arrow--2" aria-hidden="true"><Icon name="arrow" size={22} /></div>

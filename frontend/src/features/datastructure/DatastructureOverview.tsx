@@ -20,7 +20,7 @@ export function DatastructureOverview() {
     <>
       <p className="ds-notice" role="note">
         <strong>Lokale AAS-Daten:</strong> Angezeigt wird nur, was in diesem Tab geladen wurde: eigene Dateien
-        („Importiert · ungeprüft“) oder die Beispielinstanz mit erfundenen Demowerten („Illustrativ“). Das ist nicht das
+        („Importiert · ungeprüft“) oder die Beispielinstanz aus dem Übergabepaket. Das ist nicht das
         Produkt M3, keine Validierung gegen die IDTA-Templates und keine Compliance-Aussage.{' '}
         <span className="ds-notice__id">
           Instanz: <DataValue fieldKey="aas.instance.id" />

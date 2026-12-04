@@ -77,7 +77,7 @@ interface AccessDef {
 
 /** Zugriffskanäle & Endpunkte; keine echte URL (Spec §5.7: nur Platzhalter ohne Navigation). */
 export const ACCESS: readonly AccessDef[] = [
-  { label: 'Öffentlicher Zugriff', icon: 'link', text: 'Demo-Pfad · keine echte URL', channel: 'hosting' },
+  { label: 'Öffentlicher Zugriff', icon: 'link', text: 'Öffentliche DPP-URL (über QR-Code erreichbar)', channel: 'hosting' },
   { label: 'B2B-Zugriff', icon: 'users', text: 'Rollenbasiert (z. B. OEM, Lieferant, Recycler)' },
   { label: 'Data Carrier', icon: 'qr', text: 'QR-Code (am Produkt / auf Verpackung)', channel: 'carrier' },
   { label: 'Datenraum', icon: 'link', text: 'Catena-X', channel: 'dataspace' },

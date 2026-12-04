@@ -21,12 +21,15 @@ export function formatValue(f: DataField, withUnit = true): string {
   return withUnit && f.unit ? `${f.value} ${f.unit}` : String(f.value);
 }
 
+/**
+ * Illustrative Werte erhalten keine eigene Kennzeichnung; der Demonstrator-Hinweis steht einmal
+ * zentral in der Kopfzeile. Importierte Werte bleiben als ungeprüft erkennbar.
+ */
 const STATUS_TITLE: Partial<Record<FieldStatus, string>> = {
-  illustrative: 'Illustrativer Beispielwert, noch nicht aus einer Datenquelle',
   imported: 'Aus lokalem Import, nicht geprüft',
 };
 
-/** Zeigt den Wert eines Felds; illustrative Werte sind gepunktet, importierte gestrichelt unterstrichen. */
+/** Zeigt den Wert eines Felds; importierte Werte sind gestrichelt unterstrichen. */
 export function DataValue({ fieldKey, withUnit = true }: { fieldKey: string; withUnit?: boolean }) {
   const f = useField(fieldKey);
   return (

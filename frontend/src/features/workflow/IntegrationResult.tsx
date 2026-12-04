@@ -92,7 +92,7 @@ function SystemsBlock({ d }: { d: DS }) {
           <li key={s.id} className="wf-reg__item">
             <div className="wf-reg__line">
               <strong>{s.label}</strong>
-              <Chip tone={ok ? 'info' : 'open'}>{ok ? 'erreichbar (simuliert) · lesend' : 'nicht verfügbar'}</Chip>
+              <Chip tone={ok ? 'info' : 'open'}>{ok ? 'erreichbar · lesend' : 'nicht verfügbar'}</Chip>
             </div>
             <span className="wf-reg__sub">
               {s.system} · {s.adapter}
@@ -281,16 +281,16 @@ function HandoverBlock({ d }: { d: DS }) {
         { label: 'Bewertung / Katalog', value: `${d.assessmentId} · ${d.catalogVersion}` },
         { label: 'Produkt / Werk', value: `${d.productId} ${d.productRevision} · ${d.plantId}` },
         { label: 'Unternehmen', value: d.companyId },
-        { label: 'Demo-Run', value: d.runId ?? '–' },
+        { label: 'Run-ID', value: d.runId ?? '–' },
         { label: 'Herkunft', value: `${d.rawRecords.length} Rohdatensätze, je Attribut Quelle und Quellobjekt` },
         { label: 'Offene Punkte', value: `${d.openIssues.length}${blocking ? `, davon ${blocking} blockierend` : ''}` },
         {
           label: 'Übergabe',
           value:
             d.handover === 'blocked' ? (
-              <Chip tone="open">blockiert – Nachforderung (Schritt 03)</Chip>
+              <Chip tone="open">blockiert – Daten nachfordern</Chip>
             ) : (
-              <Chip tone="info">bereit zur fachlichen Validierung (Schritt 04)</Chip>
+              <Chip tone="info">bereit für „Qualität & Plausibilität prüfen“</Chip>
             ),
         },
       ]}
@@ -325,7 +325,6 @@ export function IntegrationResult({ run, view }: { run: WorkflowDemoState; view:
       view={view}
       emptyIcon="database"
       emptyText={EMPTY_TEXT}
-      disclaimer="Simulierte Quellsysteme und Abrufe – keine echten Verbindungen, Zugangsdaten oder PCF-Berechnungen, keine Schreibzugriffe. Der Datensatz ist nicht fachlich validiert und keine Compliance-Aussage."
     />
   );
 }

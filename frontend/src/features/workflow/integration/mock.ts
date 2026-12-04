@@ -22,12 +22,12 @@ import { integrationViews } from './view';
  *
  * Konsistenz: Produkt, Unternehmen, Katalog und Regelversion kommen aus der
  * Bewertung der Stufe 01. Werk-, Artikel- und Teile-IDs gab es im Mock nicht –
- * sie sind bewusst synthetische Platzhalter (…-DEMO-…). Lieferant S-14 (Zellen)
+ * sie sind bewusst synthetische Platzhalter (z. B. HSG-0001). Lieferant S-14 (Zellen)
  * und S-07 (Gehäuse) stammen aus den Stufen 03/05, der Massenkonflikt 40/42 kg
  * aus Stufe 05.
  */
 
-const PLANT_ID = 'PLANT-DEMO-01';
+const PLANT_ID = 'PLANT-01';
 
 export const SOURCES: SourceSystem[] = [
   { id: 'pdm', label: 'PDM / PLM', system: 'CONTACT CDB', adapter: 'REST-Leseadapter', availability: 'available', readAccess: true, schema: 'Teil, Stückliste, Attribute', owner: 'Produktentwicklung' },
@@ -144,21 +144,21 @@ const company = REG_INPUT.company.name;
 const RECORDS: RawRecord[] = [
   rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'manufacturer', company, undefined, REV),
   rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'mass', Number.parseFloat(DEMO_PRODUCT.mass), 'kg', REV),
-  rec('pdm', 'HSG-DEMO-01 (Gehäuse)', 'housingMass', 40, 'kg', REV),
+  rec('pdm', 'HSG-0001 (Gehäuse)', 'housingMass', 40, 'kg', REV),
   rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'capacity', Number.parseFloat(DEMO_PRODUCT.capacity), 'kWh', REV),
   rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'chemistry', DEMO_PRODUCT.chemistry, undefined, REV),
   rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'nominalVoltage', 400, 'V', REV),
   rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'cycleTarget', 4000, 'Zyklen', REV),
   rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'temperatureRange', '−20 … 55 °C', undefined, REV),
-  rec('pdm', 'DOC-DEMO-17 (Demontage)', 'dismantlingDoc', 'Demontageanleitung DOC-DEMO-17 (Referenz)', undefined, REV),
+  rec('pdm', 'DOC-0417 (Demontage)', 'dismantlingDoc', 'Demontageanleitung DOC-0417 (Referenz)', undefined, REV),
   rec('pdm', 'Stückliste Rev. 03', 'bomSpareParts', 'Ersatzteilpositionen aus Stückliste (Batterie, Module, Zellen)', undefined, REV),
 
-  rec('erp', 'ART-DEMO-200', 'manufacturer', company),
-  rec('erp', 'ART-DEMO-200', 'netWeight', 480000, 'g'),
-  rec('erp', 'ART-DEMO-200', 'plant', PLANT_ID),
-  rec('erp', 'ART-DEMO-200', 'serialNumberRange', 'Nummernkreis BX200-DEMO-…'),
-  rec('erp', 'FA-DEMO-0815 (Fertigungsauftrag)', 'productionOrder', 'je Batterie aus Fertigungsauftrag FA-DEMO-0815'),
-  rec('erp', 'FA-DEMO-0815 (Fertigungsauftrag)', 'lifecycleStatus', 'original (neu)'),
+  rec('erp', 'ART-0200', 'manufacturer', company),
+  rec('erp', 'ART-0200', 'netWeight', 480000, 'g'),
+  rec('erp', 'ART-0200', 'plant', PLANT_ID),
+  rec('erp', 'ART-0200', 'serialNumberRange', 'Nummernkreis BX200-…'),
+  rec('erp', 'FA-0815 (Fertigungsauftrag)', 'productionOrder', 'je Batterie aus Fertigungsauftrag FA-0815'),
+  rec('erp', 'FA-0815 (Fertigungsauftrag)', 'lifecycleStatus', 'original (neu)'),
 
   rec('scm', 'S-07-HSG (Lieferant S-07)', 'housingMass', 42, 'kg'),
   rec('scm', 'S-14-CELL (Supplier S-14)', 'criticalRawMaterials', 'Kobalt, Lithium, Nickel, Graphit (Lieferantenerklärung)'),
@@ -166,7 +166,7 @@ const RECORDS: RawRecord[] = [
   rec('scm', 'S-14-CELL (Supplier S-14)', 'cellCycleLife', 3500, 'Zyklen'),
 
   rec('excel', 'Ergaenzungen.xlsx · Zeile 4', 'eolInformation', 'Rücknahme- und Recyclinghinweise (Referenz)'),
-  rec('excel', 'Ergaenzungen.xlsx · Zeile 7', 'testReportRefs', 'PB-DEMO-03, PB-DEMO-05'),
+  rec('excel', 'Ergaenzungen.xlsx · Zeile 7', 'testReportRefs', 'PB-0003, PB-0005'),
   rec('excel', 'Ergaenzungen.xlsx · Zeile 9', 'recycledNickelShare', 8, '%'),
 ];
 
@@ -174,10 +174,10 @@ const RECORDS: RawRecord[] = [
 const MISSING_IN_GAP_SCENARIO = new Set(['scm:S-14-CELL (Supplier S-14):chemistryEvidence', 'excel:Ergaenzungen.xlsx · Zeile 9:recycledNickelShare']);
 
 const ID_MAPPINGS: IdMapping[] = [
-  { label: 'Produkt / Artikel', values: [{ sourceId: 'pdm', id: `${DEMO_PRODUCT.id} ${REV}` }, { sourceId: 'erp', id: 'ART-DEMO-200' }] },
-  { label: 'Zelle', values: [{ sourceId: 'pdm', id: 'CELL-DEMO-01' }, { sourceId: 'scm', id: 'S-14-CELL' }] },
-  { label: 'Gehäuse', values: [{ sourceId: 'pdm', id: 'HSG-DEMO-01' }, { sourceId: 'scm', id: 'S-07-HSG' }] },
-  { label: 'Werk', values: [{ sourceId: 'erp', id: PLANT_ID }, { sourceId: 'excel', id: 'Blatt Werk_Energie · Demo-Werk' }] },
+  { label: 'Produkt / Artikel', values: [{ sourceId: 'pdm', id: `${DEMO_PRODUCT.id} ${REV}` }, { sourceId: 'erp', id: 'ART-0200' }] },
+  { label: 'Zelle', values: [{ sourceId: 'pdm', id: 'CELL-0001' }, { sourceId: 'scm', id: 'S-14-CELL' }] },
+  { label: 'Gehäuse', values: [{ sourceId: 'pdm', id: 'HSG-0001' }, { sourceId: 'scm', id: 'S-07-HSG' }] },
+  { label: 'Werk', values: [{ sourceId: 'erp', id: PLANT_ID }, { sourceId: 'excel', id: 'Blatt Werk_Energie · Werk 01' }] },
 ];
 
 const rev = DEMO_PRODUCT.revision.replace(/\D/g, '');
@@ -197,11 +197,11 @@ export function integrationInput(missingDeliveries: boolean): IntegrationInput {
       methodVersion: 'Art. 7 und Anhang II (EU) 2023/1542 – delegierter Rechtsakt im Entwurf (Stufe 01)',
       systemBoundary: 'Lebenszyklusphasen nach Anhang II (vor produktiver Nutzung prüfen)',
       functionalUnit: '1 kWh über die Lebensdauer bereitgestellte Energie (laut Anhang II, prüfen)',
-      referencePeriod: '2026 (Mock)',
+      referencePeriod: '2026',
       inputs: [
         { label: 'Stückliste mit Massen', sourceId: 'pdm', status: 'available', detail: 'Batterie → Module → Zellen, Rev. 03' },
-        { label: 'Materialverbrauch je Fertigungsauftrag', sourceId: 'erp', status: 'available', detail: 'FA-DEMO-0815' },
-        { label: 'Lieferanten-PCF Zellen', sourceId: 'scm', status: 'available', detail: 'Systemgrenze, Einheit, Zeitraum und Version geprüft; Doppelzählung der Zellfertigung ausgeschlossen (Mock)' },
+        { label: 'Materialverbrauch je Fertigungsauftrag', sourceId: 'erp', status: 'available', detail: 'FA-0815' },
+        { label: 'Lieferanten-PCF Zellen', sourceId: 'scm', status: 'available', detail: 'Systemgrenze, Einheit, Zeitraum und Version geprüft; Doppelzählung der Zellfertigung ausgeschlossen' },
         { label: 'Werkbezogener Energieverbrauch 2026', sourceId: 'excel', status: 'missing', detail: 'Import enthält nur Januar bis Juni 2026', responsible: 'Produktion / Energiemanagement' },
         { label: 'Emissionsfaktoren Hintergrundprozesse', sourceId: 'lca', status: 'available', detail: 'LCI-Datenbank, Lizenz separat prüfen' },
       ],

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { todoDetails, type StageView } from './presentation';
+import { TIMING } from './timing';
 import type { AgentTask, WorkflowDemoState } from './types';
 
 const STATE_TEXT = { done: 'erledigt', running: 'läuft', open: 'ausstehend' } as const;
@@ -23,25 +24,19 @@ function keepVisible(el: HTMLElement) {
   scroller.scrollBy({ top: delta, behavior: reduce ? 'auto' : 'smooth' });
 }
 
-/**
- * Zeigt nur die konfigurierte Präsentationsdauer des To-dos (keine gemessene
- * Verarbeitung). Der Startversatz wird beim Mounten festgehalten, damit der
- * Balken beim Zurückwechseln an der richtigen Stelle steht, aber nicht springt.
- */
-function ProgressBar({ durationMs, elapsedMs }: { durationMs: number; elapsedMs: number }) {
-  const [offset] = useState(elapsedMs);
+/** Zeigt nur die konfigurierte Präsentationsdauer des To-dos (keine gemessene Verarbeitung). */
+function ProgressBar() {
   return (
     <span className="wf-task__bar" aria-hidden="true">
-      <span style={{ animationDuration: `${durationMs}ms`, animationDelay: `-${offset}ms` }} />
+      <span style={{ animationDuration: `${TIMING.todo}ms` }} />
     </span>
   );
 }
 
 /**
- * "Was das System gerade tut": To-dos in Ausführungsreihenfolge. Das laufende
- * To-do öffnet seine Detailansicht inline und blendet die Befunde nacheinander
- * ein; abgeschlossene To-dos klappen zur Kurzfassung ein und lassen sich
- * manuell wieder öffnen, ohne den Ablauf zu beeinflussen.
+ * "Was das System gerade tut": To-dos in Ausführungsreihenfolge. Zwischenergebnisse
+ * werden nicht live eingeblendet: Kurzfassung und Befunde eines erledigten To-dos
+ * öffnen sich erst auf Klick über "Details", ohne den Ablauf zu beeinflussen.
  */
 export function TaskList({
   tasks,
@@ -57,11 +52,11 @@ export function TaskList({
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
   const runningRef = useRef<HTMLLIElement>(null);
   const baseId = useId();
-  const { states, running, revealed } = view;
+  const { states, running } = view;
 
   useEffect(() => {
     if (running >= 0 && runningRef.current) keepVisible(runningRef.current);
-  }, [running, revealed]);
+  }, [running]);
 
   const toggle = (i: number) =>
     setOpened((cur) => {
@@ -71,7 +66,8 @@ export function TaskList({
       return next;
     });
 
-  const announce = running >= 0 ? `Läuft: ${tasks[running].text}` : view.mode === 'done' ? 'Stufe abgeschlossen' : '';
+  // Bei 1 s je To-do keine Ansage pro To-do (zu kleinteilig); nur der Stufenabschluss.
+  const announce = view.mode === 'done' ? 'Stufe abgeschlossen' : '';
 
   return (
     <>
@@ -82,8 +78,7 @@ export function TaskList({
           const st = states[i];
           const details = todoDetails(t, run);
           const isRunning = i === running;
-          const showDetails = details && ((isRunning && revealed > 0) || (st === 'done' && opened.has(i)));
-          const count = isRunning ? revealed : details?.findings.length ?? 0;
+          const showDetails = details && st === 'done' && opened.has(i);
           const detailsId = `${baseId}-d${i}`;
           return (
             <li
@@ -116,19 +111,20 @@ export function TaskList({
                 )}
               </div>
 
-              {isRunning && <ProgressBar key={running} durationMs={view.runningMs} elapsedMs={view.elapsedMs} />}
-
-              {details && st === 'done' && !opened.has(i) && <p className="wf-task__summary">{details.summary}</p>}
+              {isRunning && <ProgressBar key={running} />}
 
               {showDetails && (
-                <ol className="wf-findings" id={detailsId} aria-label={`Befunde: ${t.text}`}>
-                  {details.findings.slice(0, count).map((f, k) => (
-                    <li key={k} className={`wf-finding wf-finding--${f.tone ?? 'plain'}`}>
-                      <span className="wf-finding__label">{f.label}</span>
-                      <span className="wf-finding__value">{f.value}</span>
-                    </li>
-                  ))}
-                </ol>
+                <div id={detailsId}>
+                  <p className="wf-task__summary">{details.summary}</p>
+                  <ol className="wf-findings" aria-label={`Befunde: ${t.text}`}>
+                    {details.findings.map((f, k) => (
+                      <li key={k} className={`wf-finding wf-finding--${f.tone ?? 'plain'}`}>
+                        <span className="wf-finding__label">{f.label}</span>
+                        <span className="wf-finding__value">{f.value}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               )}
             </li>
           );

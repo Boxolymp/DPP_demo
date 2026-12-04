@@ -37,13 +37,6 @@ export function DetailPanel({ stage, run, view }: { stage: StageId; run: Workflo
       </header>
 
       <div className="wf-detail">
-        <div className="wf-assignment">
-          <Icon name="doc" size={16} />
-          <p>
-            <strong>Auftrag vom Workflowmanagement:</strong> {d.assignment}
-          </p>
-        </div>
-
         <AgentHub
           detail={d}
           highlightId={highlightId}
@@ -82,11 +75,6 @@ export function DetailPanel({ stage, run, view }: { stage: StageId; run: Workflo
         <section className={`wf-tasks wf-tasks--${mode}`} id={tasksId} aria-label="Was das System gerade tut">
           <header className="wf-tasks__head">
             <h3>Was das System gerade tut</h3>
-            {d.demoHint && (
-              <span className="wf-tasks__demo">
-                <Icon name="info" size={13} /> {d.demoHint}
-              </span>
-            )}
             {filterLabel && (
               <span className="wf-tasks__filter">
                 <span className="wf-tasks__who">{filterLabel}</span>
@@ -105,7 +93,7 @@ export function DetailPanel({ stage, run, view }: { stage: StageId; run: Workflo
           {mode === 'ready' && (
             <p className="wf-tasks__note">
               {stage === 'start'
-                ? 'Bereit – „Demo starten“ oben rechts startet die erste Stufe.'
+                ? 'Bereit – „Workflow starten“ oben rechts startet die erste Stufe.'
                 : 'Bereit – „Nächster Schritt“ oben rechts startet diese Stufe.'}
             </p>
           )}

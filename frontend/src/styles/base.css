@@ -43,9 +43,20 @@ code { font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-r
 .topbar__sidebar-toggle[aria-expanded='true'] { color: var(--blue); border-color: #c4d3f5; }
 .topbar__title { color: var(--muted); font-size: 14px; padding-left: 14px; border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .topbar__right { display: flex; justify-content: flex-end; }
+/* Zentraler Demonstrator-Hinweis: Info-Symbol mit Tooltip bei Hover und Tastaturfokus. */
+.topbar__info { position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); cursor: help; }
+.topbar__info:hover, .topbar__info:focus-visible { color: var(--blue); background: var(--blue-soft); }
+.topbar__info:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.topbar__tip {
+  position: absolute; top: calc(100% + 8px); left: 50%; z-index: 30; width: max-content; max-width: 300px;
+  padding: 8px 11px; border-radius: 8px; background: #1f2937; color: #fff;
+  font-size: 12.5px; line-height: 1.4; white-space: normal; pointer-events: none;
+  opacity: 0; transform: translate(-50%, -4px); transition: opacity .15s ease, transform .15s ease;
+}
+.topbar__info:hover .topbar__tip, .topbar__info:focus .topbar__tip { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .topbar__tip { transition: none; } }
 .logo { display: inline-flex; align-items: center; }
 .logo__img { display: block; height: 18px; width: auto; }
-.demo-pill { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); border: 1px solid #f3dcae; white-space: nowrap; }
 
 .topbar__nav { display: flex; gap: 10px; min-width: 0; }
 .switcher { display: flex; gap: 6px; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
@@ -120,7 +131,6 @@ h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 8px;
 .badge--warn { background: var(--warn-soft); color: var(--warn); border-color: #f3dcae; }
 .badge--open { background: var(--open-soft); color: var(--open); border-color: #f6c5c8; }
 
-.dv--illustrative { text-decoration: underline dotted; text-decoration-color: #9fb0cf; text-underline-offset: 3px; }
 .dv--imported { text-decoration: underline dashed; text-decoration-color: var(--warn); text-underline-offset: 3px; }
 .dv--unavailable { color: var(--muted); font-style: italic; }
 
@@ -189,7 +199,6 @@ h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 8px;
 .drawer__links { display: flex; flex-direction: column; gap: 6px; }
 .drawer__links a { display: inline-flex; align-items: center; gap: 8px; color: var(--blue); font-weight: 600; padding: 8px 10px; border-radius: 8px; }
 .drawer__links a:hover { background: var(--blue-soft); }
-.drawer__note { padding: 12px 18px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); background: var(--surface-2); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

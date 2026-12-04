@@ -25,7 +25,7 @@ c.add('customer.qr', {
   fields: [
     fld('customer.qr.url', 'Öffentliche Adresse', undefined, {
       src: 'DPP-Plattform',
-      desc: 'Wird nach der Datenanbindung als signierte, kontrolliert auflösbare Adresse erzeugt. Die Grafik in der Demo ist ein Platzhalter.',
+      desc: 'Wird nach der Datenanbindung als signierte, kontrolliert auflösbare Adresse erzeugt.',
     }),
   ],
 });

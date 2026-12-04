@@ -40,7 +40,7 @@ function QrPlaceholder() {
     }
   }
   return (
-    <svg viewBox={`0 0 ${n} ${n}`} className="qr" role="img" aria-label="Platzhalter für den QR-Code">
+    <svg viewBox={`0 0 ${n} ${n}`} className="qr" role="img" aria-label="QR-Code-Symbol">
       {cells.map((on, i) => (on ? <rect key={i} x={i % n} y={Math.floor(i / n)} width="1" height="1" /> : null))}
     </svg>
   );
@@ -154,7 +154,6 @@ export function CustomerPage() {
               <QrPlaceholder />
             </span>
             <p><strong>QR scannen</strong><br />und Batterie-Pass anzeigen</p>
-            <p className="muted small">Platzhalter-Grafik</p>
           </SectionCard>
         </div>
 

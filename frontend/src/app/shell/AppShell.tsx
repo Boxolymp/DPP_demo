@@ -7,12 +7,25 @@ import { PAGES, productPath } from '../../lib/pages';
 import { DrawerProvider } from '../providers/DrawerProvider';
 import { Sidebar } from './Sidebar';
 
-function Logo() {
+/** Einziger Demonstrator-Hinweis der Anwendung (Info-Symbol in der Kopfzeile). */
+const DEMO_NOTE = 'Demonstrator mit Beispieldaten – keine echten Produkt- oder Batteriepassdaten, keine Rechtsberatung.';
+
+export function Logo() {
   return (
     <Link to="/" className="logo" aria-label="Dataciders, zum Showroom">
       {/* Offizielle Wortmarke von dataciders.com (dunkle Variante fuer helle Flaechen). */}
       <img className="logo__img" src="/images/brand/dataciders-logo.png" alt="" width="600" height="54" />
     </Link>
+  );
+}
+
+/** Einziger Demonstrator-Hinweis (ersetzt Kennzeichnungen je Feld und Seite); auch auf der mobilen Pass-Seite. */
+export function DemoNote() {
+  return (
+    <span className="topbar__info" tabIndex={0} role="note" aria-label={DEMO_NOTE}>
+      <Icon name="info" size={16} />
+      <span className="topbar__tip" aria-hidden="true">{DEMO_NOTE}</span>
+    </span>
   );
 }
 
@@ -41,6 +54,7 @@ function GlobalHeader({
         )}
         <Logo />
         <span className="topbar__title">Digital Product Passport Demonstrator</span>
+        <DemoNote />
       </div>
       {showNav ? (
         <div className="topbar__nav">

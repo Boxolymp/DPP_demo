@@ -2,10 +2,11 @@ import { initWorkflow, workflowReducer } from './controller';
 import { STEP_DETAIL } from './fixtures';
 import { stageReached } from './graph';
 import { integrationViewsFor } from './integration/mock';
+import { trustViewsFor } from './quality';
 import { REG_TODO_VIEWS } from './regulatory/mock';
 import type { TodoView } from './regulatory/view';
 import type { TaskState } from './tasks';
-import { TIMING, todoDuration } from './timing';
+import { TIMING } from './timing';
 import type { AgentTask, PublishingMode, Scenario, StageId, WorkflowDemoState } from './types';
 
 /**
@@ -13,7 +14,8 @@ import type { AgentTask, PublishingMode, Scenario, StageId, WorkflowDemoState } 
  * fachlichen Prozesslogik (controller.ts) und der Taktung (timing.ts):
  *
  * - Ein Klick auf den zentralen Button startet genau eine Stufe.
- * - Ihre To-dos laufen nacheinander durch; höchstens eines ist aktiv.
+ * - Ihre To-dos laufen nacheinander je TIMING.todo durch; höchstens eines ist aktiv.
+ *   Befunde werden nicht live eingeblendet (nur auf Klick über "Details").
  * - Nach dem letzten To-do schaltet der fachliche Controller weiter, und die
  *   Steuerung wartet ohne Zeitlimit auf den nächsten Klick.
  *
@@ -22,7 +24,7 @@ import type { AgentTask, PublishingMode, Scenario, StageId, WorkflowDemoState } 
  */
 
 export type ShowPhase = 'idle' | 'running' | 'awaiting_next' | 'completed';
-export type Beat = 'enter' | 'todo' | 'gap' | 'exit';
+export type Beat = 'enter' | 'todo' | 'exit';
 
 export interface Presentation {
   phase: ShowPhase;
@@ -30,8 +32,6 @@ export interface Presentation {
   stage: StageId | null;
   /** Index des aktiven To-dos. */
   todo: number;
-  /** Bereits eingeblendete Befunde des aktiven To-dos. */
-  revealed: number;
   beat: Beat;
   seq: number;
   /** Laufende Stufe angehalten: kein Takt, Animationen eingefroren. */
@@ -57,37 +57,14 @@ const ADVANCE = { type: 'advance' } as const;
 export function initCockpit(scenario: Scenario = 'happy'): CockpitState {
   return {
     run: initWorkflow(scenario),
-    show: { phase: 'idle', stage: null, todo: 0, revealed: 0, beat: 'enter', seq: 0, paused: false },
+    show: { phase: 'idle', stage: null, todo: 0, beat: 'enter', seq: 0, paused: false },
   };
 }
 
-/** Detailbefunde eines To-dos (Stufe 01: R01–R09, Stufe 02: D01–D12 abhängig vom Datenstand des Runs). */
+/** Detailbefunde eines To-dos (Stufe 01: R01–R09, 02: D01–D12, 04: Q01–Q07, 05: K01–K05; je nach Datenstand des Runs). */
 export function todoDetails(task: AgentTask, run: WorkflowDemoState): TodoView | undefined {
   if (!task.id) return undefined;
-  return REG_TODO_VIEWS[task.id] ?? integrationViewsFor(run)[task.id];
-}
-
-interface PlanItem {
-  duration: number;
-  findings: number;
-}
-
-export function stagePlan(stage: StageId, run: WorkflowDemoState): PlanItem[] {
-  return STEP_DETAIL[stage].tasks.map((t) => ({
-    duration: todoDuration(t.duration),
-    findings: todoDetails(t, run)?.findings.length ?? 0,
-  }));
-}
-
-/** Gesamtdauer einer Stufe inkl. Einstieg, Übergängen und Abschluss (ms). */
-export function stageDuration(stage: StageId, run: WorkflowDemoState): number {
-  const plan = stagePlan(stage, run);
-  return (
-    TIMING.stageEnter +
-    plan.reduce((sum, p) => sum + p.duration, 0) +
-    Math.max(0, plan.length - 1) * TIMING.todoTransition +
-    TIMING.stageComplete
-  );
+  return REG_TODO_VIEWS[task.id] ?? integrationViewsFor(run)[task.id] ?? trustViewsFor(run)[task.id];
 }
 
 /**
@@ -95,20 +72,15 @@ export function stageDuration(stage: StageId, run: WorkflowDemoState): number {
  * Klick, abgeschlossen). Eine Pause hält den Takt an, ändert aber nicht seine
  * Dauer – die Restzeit führt useWorkflow.
  */
-export function delayOf({ show, run }: CockpitState): number | null {
+export function delayOf({ show }: CockpitState): number | null {
   if (show.phase !== 'running' || !show.stage) return null;
   switch (show.beat) {
     case 'enter':
       return TIMING.stageEnter;
-    case 'gap':
-      return TIMING.todoTransition;
+    case 'todo':
+      return TIMING.todo;
     case 'exit':
       return TIMING.stageComplete;
-    case 'todo': {
-      // Die Dauer verteilt sich gleichmäßig auf die Befunde und den Abschluss.
-      const item = stagePlan(show.stage, run)[show.todo];
-      return Math.round(item.duration / (item.findings + 1));
-    }
   }
 }
 
@@ -120,24 +92,22 @@ function start(s: CockpitState): CockpitState {
   const stage = run.activeStep;
   return {
     run: { ...run, selectedStep: stage },
-    show: { phase: 'running', stage, todo: 0, revealed: 0, beat: 'enter', seq: s.show.seq + 1, paused: false },
+    show: { phase: 'running', stage, todo: 0, beat: 'enter', seq: s.show.seq + 1, paused: false },
   };
 }
 
 function tick(s: CockpitState): CockpitState {
   const { show } = s;
   const stage = show.stage as StageId;
-  const plan = stagePlan(stage, s.run);
+  const count = STEP_DETAIL[stage].tasks.length;
   const seq = show.seq + 1;
   switch (show.beat) {
     case 'enter':
-      return { ...s, show: { ...show, seq, beat: plan.length > 0 ? 'todo' : 'exit', todo: 0, revealed: 0 } };
-    case 'todo': {
-      if (show.revealed < plan[show.todo].findings) return { ...s, show: { ...show, seq, revealed: show.revealed + 1 } };
-      return { ...s, show: { ...show, seq, beat: show.todo < plan.length - 1 ? 'gap' : 'exit' } };
-    }
-    case 'gap':
-      return { ...s, show: { ...show, seq, beat: 'todo', todo: show.todo + 1, revealed: 0 } };
+      return { ...s, show: { ...show, seq, beat: count > 0 ? 'todo' : 'exit', todo: 0 } };
+    case 'todo':
+      // Nächstes To-do schließt direkt an; nach dem letzten folgt der Stufenabschluss.
+      if (show.todo < count - 1) return { ...s, show: { ...show, seq, todo: show.todo + 1 } };
+      return { ...s, show: { ...show, seq, beat: 'exit' } };
     case 'exit': {
       // Fachlicher Abschluss der Stufe; die Ansicht bleibt beim Betrachteten
       // (nach der letzten Stufe: finale DPP-Ansicht).
@@ -205,33 +175,20 @@ export interface StageView {
   states: TaskState[];
   /** Index des laufenden To-dos, sonst -1. */
   running: number;
-  revealed: number;
-  /** Präsentationsdauer und bereits verstrichener Anteil des laufenden To-dos (ms). */
-  runningMs: number;
-  elapsedMs: number;
 }
 
 export function stageView(s: CockpitState, stage: StageId): StageView {
   const tasks = STEP_DETAIL[stage].tasks;
   const { show, run } = s;
   const all = (st: TaskState) => tasks.map(() => st);
-  const base = { running: -1, revealed: 0, runningMs: 0, elapsedMs: 0 };
+  const base = { running: -1 };
   if (show.phase === 'running' && show.stage === stage) {
     const states = tasks.map((_, i): TaskState => {
       if (i < show.todo) return 'done';
       if (i > show.todo || show.beat === 'enter') return 'open';
       return show.beat === 'todo' ? 'running' : 'done';
     });
-    if (show.beat !== 'todo') return { ...base, mode: 'live', states };
-    const item = stagePlan(stage, run)[show.todo];
-    return {
-      mode: 'live',
-      states,
-      running: show.todo,
-      revealed: show.revealed,
-      runningMs: item.duration,
-      elapsedMs: Math.round((item.duration * show.revealed) / (item.findings + 1)),
-    };
+    return { mode: 'live', states, running: show.beat === 'todo' ? show.todo : -1 };
   }
   if (!stageReached(run, stage)) return { ...base, mode: 'preview', states: all('open') };
   if (stage === run.activeStep && stage !== 'published') return { ...base, mode: 'ready', states: all('open') };
@@ -248,7 +205,7 @@ export function introProgress({ show }: CockpitState): { agents: boolean; result
   if (show.phase !== 'running') return { agents: true, results: true };
   return {
     agents: show.beat !== 'enter',
-    results: show.todo > 0 || show.beat === 'gap' || show.beat === 'exit',
+    results: show.todo > 0 || show.beat === 'exit',
   };
 }
 
@@ -262,7 +219,7 @@ export interface ControlView {
 export function controlView(s: CockpitState): ControlView {
   switch (s.show.phase) {
     case 'idle':
-      return { label: 'Demo starten', disabled: false, kind: 'start' };
+      return { label: 'Workflow starten', disabled: false, kind: 'start' };
     case 'running':
       return s.show.paused
         ? { label: 'Pausiert', disabled: true, kind: 'paused' }
@@ -270,6 +227,6 @@ export function controlView(s: CockpitState): ControlView {
     case 'awaiting_next':
       return { label: 'Nächster Schritt', disabled: false, kind: 'next' };
     case 'completed':
-      return { label: 'Demo abgeschlossen', disabled: true, kind: 'done' };
+      return { label: 'Workflow abgeschlossen', disabled: true, kind: 'done' };
   }
 }

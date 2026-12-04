@@ -17,8 +17,8 @@ export const aftersalesFlowIds = c.group('aftersales.flow', flow, (r, id) => ({
 }));
 
 c.add('aftersales.featured', {
-  title: 'Beispielereignisse: Field Feedback',
-  summary: 'Nutzungsdaten und Kundenfeedback aus dem Feld erfassen, analysieren und für Produktverbesserungen nutzen. Die Ereignisse unten sind illustrativ; echte Ereignisse setzen eine Serien- und Telemetrieanbindung voraus.',
+  title: 'Ereignisse: Field Feedback',
+  summary: 'Nutzungsdaten und Kundenfeedback aus dem Feld erfassen, analysieren und für Produktverbesserungen nutzen.',
   fields: [
     fld('aftersales.event.temp', 'Unerwarteter Temperaturanstieg', 'Fahrzeug · vor 2 Tagen', { src: 'BMS / IoT', tone: 'open' }),
     fld('aftersales.event.range', 'Hinweis auf reduzierte Reichweite', 'Werkstatt · vor 5 Tagen', { src: 'Service / CRM', tone: 'warn' }),

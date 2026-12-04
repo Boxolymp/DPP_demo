@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { initWorkflow, workflowReducer, type WorkflowAction } from './controller';
-import { flowState, stageReached } from './graph';
+import { progressAnnouncement, progressPercent, progressSteps, stageOf, stageReached, stepStateText } from './graph';
 import { publishingRows } from './publishing';
-import type { Scenario, WorkflowDemoState } from './types';
+import type { Scenario, StageId, WorkflowDemoState } from './types';
 
 const advance: WorkflowAction = { type: 'advance' };
 
@@ -12,40 +12,60 @@ function runTo(scenario: Scenario, steps: number): WorkflowDemoState {
   return s;
 }
 
-describe('flowState – durchlaufener Pfad', () => {
-  it('ist zu Beginn komplett offen (grau)', () => {
-    const f = flowState(initWorkflow('happy'));
-    expect(Object.values(f).every((v) => v === false)).toBe(true);
+const statuses = (s: WorkflowDemoState, running: StageId | null = null) =>
+  progressSteps(s, running).map((x) => x.status);
+
+describe('Fortschrittsnavigation – progressive Hauptschritte', () => {
+  it('vor dem Start: kein Schritt sichtbar, 0 %', () => {
+    const steps = progressSteps(initWorkflow('happy'), null);
+    expect(steps.map((x) => `${x.no} ${x.title}`)).toEqual(['01 Understand', '02 Connect', '03 Trust', '04 Create', '05 Share']);
+    expect(steps.every((x) => x.status === 'pending')).toBe(true);
+    expect(progressPercent(steps)).toBe(0);
   });
 
-  it('färbt nur den Abschnitt bis zum aktiven Schritt', () => {
-    const f = flowState(runTo('happy', 2)); // aktiv: 02
-    expect(f.toS01).toBe(true);
-    expect(f.toS02).toBe(true);
-    expect(f.toGw1).toBe(false);
-    expect(f.gw1Yes).toBe(false);
+  it('ein Schritt erscheint erst mit seinem tatsächlichen Start, nicht schon mit dem Abschluss des Vorgängers', () => {
+    const ready = runTo('happy', 2); // 01 abgeschlossen, 02 bereit (wartet auf Klick)
+    expect(statuses(ready)).toEqual(['completed', 'pending', 'pending', 'pending', 'pending']);
+    expect(progressPercent(progressSteps(ready, null))).toBe(20);
+    const running = progressSteps(ready, '02');
+    expect(running[1]).toMatchObject({ status: 'active', running: true });
+    expect(running.filter((x) => x.status === 'active')).toHaveLength(1);
   });
 
-  it('Happy Path: gesamter Hauptpfad durchlaufen, Ausnahmezweige und Rücksprünge nicht', () => {
-    const f = flowState(runTo('happy', 6));
-    expect([f.toS01, f.toS02, f.toGw1, f.gw1Yes, f.toGw2, f.gw2Yes, f.toS07, f.toEnd]).toEqual(Array(8).fill(true));
-    expect([f.gw1No, f.gw2No, f.loop03, f.loop05]).toEqual([false, false, false, false]);
+  it('läuft gerade: noch nicht abgeschlossen, auch in der Abschlussphase der Stufe', () => {
+    expect(statuses(runTo('happy', 1), '01')[0]).toBe('active');
   });
 
-  it('fehlende Daten: Nein-Zweig und Rücksprung 03 → 02 werden sichtbar', () => {
-    const waiting = flowState(runTo('missingData', 3)); // aktiv: 03
-    expect(waiting.gw1No).toBe(true);
-    expect(waiting.loop03).toBe(false);
-    const back = flowState(runTo('missingData', 4)); // Antwort eingegangen, wieder 02
-    expect(back.loop03).toBe(true);
-    expect(back.gw1Yes).toBe(false);
+  it('Happy Path: je Abschluss +20 %, am Ende 100 %', () => {
+    const percents = [1, 2, 3, 4, 5, 6].map((n) => progressPercent(progressSteps(runTo('happy', n), null)));
+    expect(percents).toEqual([0, 20, 40, 60, 80, 100]);
   });
 
-  it('Konflikt: Nein-Zweig und Rücksprung 05 → 04', () => {
-    const f = flowState(runTo('conflict', 5)); // 04 → 05 → zurück zu 04
-    expect(f.gw2No).toBe(true);
-    expect(f.loop05).toBe(true);
-    expect(f.gw2Yes).toBe(false);
+  it('fehlende Daten: Hauptschritt 02 bleibt offen bis nach Nachforderung und erneutem Durchlauf', () => {
+    expect(statuses(runTo('missingData', 3))[1]).toBe('active'); // 03 bereit
+    expect(statuses(runTo('missingData', 3), '03')[1]).toBe('active'); // 03 läuft – keine eigene Zeile
+    expect(statuses(runTo('missingData', 4))[1]).toBe('active'); // zurück zu 02
+    expect(statuses(runTo('missingData', 5))).toEqual(['completed', 'completed', 'pending', 'pending', 'pending']);
+  });
+
+  it('Konflikt: Hauptschritt 03 bleibt offen bis zur dokumentierten Entscheidung und erneuten Prüfung', () => {
+    expect(statuses(runTo('conflict', 4))[2]).toBe('active');
+    expect(statuses(runTo('conflict', 5))[2]).toBe('active');
+    expect(statuses(runTo('conflict', 6))[2]).toBe('completed');
+  });
+
+  it('Status- und Ansagetext: "In Bearbeitung" nur, solange tatsächlich gearbeitet wird', () => {
+    const ready = runTo('missingData', 3);
+    const [, waiting] = progressSteps(ready, null);
+    expect(stepStateText(waiting, false)).toBe('Wartet auf Fortsetzung');
+    const [, running] = progressSteps(ready, '03');
+    expect(stepStateText(running, false)).toBe('In Bearbeitung');
+    expect(stepStateText(running, true)).toBe('Pausiert');
+    expect(stageOf(running, '03')).toBe('03'); // Klick zeigt die laufende Ausnahmestufe
+    expect(stageOf(waiting, null)).toBe('02');
+    expect(progressAnnouncement(progressSteps(initWorkflow('happy'), null), false, false)).toBe('');
+    expect(progressAnnouncement(progressSteps(runTo('happy', 2), null), false, false)).toBe('Kapitel 01 Understand abgeschlossen – 1 von 5.');
+    expect(progressAnnouncement(progressSteps(runTo('happy', 6), null), true, false)).toBe('Produktpass veröffentlicht.');
   });
 });
 

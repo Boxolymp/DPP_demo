@@ -7,6 +7,7 @@ import './styles/base.css';
 import './styles/pages.css';
 import './styles/showroom.css';
 import './styles/workflow.css';
+import './styles/passport.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

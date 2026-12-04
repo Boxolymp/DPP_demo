@@ -1,7 +1,9 @@
 import { Icon } from '../../components/ui/Icon';
 import { DEMO_PRODUCT, STEP_WORKSPACE } from './fixtures';
 import { EventLog, Rows } from './parts';
+import { isLocalOnly, passportUrl, publicRoot } from './passport';
 import { ACCESS, CHANNELS, channelText, channelTone, isPublished, publishingRows } from './publishing';
+import { QrCode } from './QrCode';
 import type { WorkflowDemoState } from './types';
 
 /** Rechter Arbeitsplatz im Endzustand nach references/08-completed.png. */
@@ -64,7 +66,7 @@ function PassportCard({ state }: { state: WorkflowDemoState }) {
             <dt>Veröffentlichung:</dt>
             <dd>
               <span className={`wf-chip wf-chip--${published ? 'ok' : 'warn'}`}>
-                {published && <Icon name="check" size={13} />} {published ? 'erfolgreich (simuliert)' : 'ausstehend'}
+                {published && <Icon name="check" size={13} />} {published ? 'erfolgreich' : 'ausstehend'}
               </span>
             </dd>
           </div>
@@ -72,6 +74,25 @@ function PassportCard({ state }: { state: WorkflowDemoState }) {
       </div>
       <h3 className="wf-passport__sub">Zugriffskanäle & Endpunkte</h3>
       <AccessList state={state} />
+    </section>
+  );
+}
+
+/** Großer, scanbarer QR-Code auf die mobile Pass-Seite – erst nach bestätigter Veröffentlichung. */
+function PassportQr({ state }: { state: WorkflowDemoState }) {
+  if (!isPublished(state)) return null;
+  const url = passportUrl(publicRoot(), state.product.id);
+  return (
+    <section className="wf-qr" aria-label="QR-Code zum Produktpass">
+      <QrCode value={url} label={`QR-Code: Produktpass ${state.product.name} auf dem Smartphone öffnen`} />
+      <p className="wf-qr__title">Mit dem Smartphone scannen</p>
+      <a className="wf-qr__url" href={url} target="_blank" rel="noreferrer">{url}</a>
+      {isLocalOnly(url) && (
+        <p className="wf-qr__warn">
+          Diese Adresse erreicht nur dieser Rechner. Für Smartphones den Demonstrator über seine Netzwerk- oder Serveradresse
+          öffnen oder VITE_PUBLIC_BASE_URL setzen.
+        </p>
+      )}
     </section>
   );
 }
@@ -107,6 +128,7 @@ export function PublishedTab({ tab, state }: { tab: string; state: WorkflowDemoS
     default:
       return (
         <>
+          <PassportQr state={state} />
           <ChannelTiles state={state} />
           <PassportCard state={state} />
           <SuccessBox state={state} />

@@ -303,7 +303,7 @@ export function consolidate(input: IntegrationInput): ConsolidatedDataset {
         status: 'conflicting',
         alternatives,
         blocking: false,
-        note: 'Werte weichen ab – Klärung in der Qualitätsprüfung (Schritt 04)',
+        note: 'Werte weichen ab – Klärung in „Qualität & Plausibilität prüfen“',
       };
     }
     const converted = normalized.filter((n) => n.converted);
@@ -366,7 +366,7 @@ export function consolidate(input: IntegrationInput): ConsolidatedDataset {
 
   const openIssues: OpenDataIssue[] = [];
   for (const s of input.sources) {
-    if (!readable(s.id)) openIssues.push({ id: `src-${s.id}`, text: `${s.label}: Verbindung nicht verfügbar (simuliert)`, owner: s.owner, sourceId: s.id, blocking: true });
+    if (!readable(s.id)) openIssues.push({ id: `src-${s.id}`, text: `${s.label}: Verbindung nicht verfügbar`, owner: s.owner, sourceId: s.id, blocking: true });
   }
   const allAttrs = [...consolidatedAttributes, ...separate.flatMap((s) => s.attributes)];
   for (const at of allAttrs) {

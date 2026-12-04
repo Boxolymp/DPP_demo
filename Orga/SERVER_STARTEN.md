@@ -43,6 +43,15 @@ Der Bereich *Quellsysteme* bettet das lokale Dashboard (CONTACT, `http://127.0.0
 - Antworten werden nur angezeigt („Importiert · ungeprüft“), nicht gespeichert und nicht in Fachseiten übernommen. Die Einbettung unter *PDM* bleibt unverändert.
 - Ein reiner `vite build` ohne `dev`/`preview` hat keinen Proxy; dann muss der ausliefernde Webserver denselben Pfad weiterleiten.
 
+## QR-Code zum Produktpass (Smartphone)
+
+Im DPP-Workflow zeigt der Schritt *Produktpass veröffentlicht* rechts einen großen QR-Code auf die mobile Pass-Seite `/passport/BAT-00200`.
+
+- Der QR-Code enthält die Adresse, unter der der Demonstrator gerade geöffnet ist (bzw. `VITE_PUBLIC_BASE_URL`, falls gesetzt, z. B. `VITE_PUBLIC_BASE_URL=https://dpp.example.org/ npm run build`).
+- Läuft der Demonstrator auf einem Server, funktioniert der QR-Code ohne weitere Schritte.
+- Lokal am Laptop sind `127.0.0.1`/`localhost` für das Smartphone nicht erreichbar (die Seite zeigt dann einen gelben Hinweis unter dem QR-Code). Dann den Server im lokalen Netz freigeben, z. B. `npm run dev -- --host 0.0.0.0`, den Demonstrator am Laptop über dessen Netzwerkadresse öffnen (z. B. `http://192.168.1.20:5173/workflow`) und das Smartphone ins selbe WLAN bringen. Achtung: Damit ist auch der CONTACT-Proxy (`/contact-rest`) im lokalen Netz erreichbar; nur in vertrauenswürdigen Netzen verwenden.
+- Der ausliefernde Webserver muss unbekannte Pfade auf `index.html` zurückführen (SPA-Fallback), sonst liefert `/passport/…` beim direkten Aufruf 404. `npm run dev` und `npm run preview` tun das.
+
 ## Server beenden
 
 Im Terminal, in dem der Server läuft: `Ctrl + C`.

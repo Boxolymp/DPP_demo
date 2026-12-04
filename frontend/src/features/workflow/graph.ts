@@ -1,75 +1,99 @@
 import type { IconName } from '../../components/ui/Icon';
 import type { StageId, StepId, StepStatus, WorkflowDemoState } from './types';
 
-/** Rolle eines Prozessknotens (Spec §4). */
-export type NodeRole = 'ai' | 'system' | 'rule' | 'human' | 'event';
-
-/** Farbton der Karte (Icon, Rollen-Pill, Nummer) nach den Referenzbildern. */
-export type NodeTone = 'violet' | 'navy' | 'pink' | 'blue' | 'orange' | 'green';
-
-export interface StepMeta {
-  id: StepId;
-  role: NodeRole;
-  /** Rollenlabel gemäß Spec-Tabelle §4 (hat Vorrang vor den Bildlabels). */
-  roleLabel: string;
+/**
+ * Fortschrittsnavigation der linken Spalte: fünf Kapitel (Hauptschritte) des
+ * Happy Path. Ausnahmezweige (03 Daten nachfordern, 05 Abweichung prüfen)
+ * erscheinen nicht als eigene Zeile; sie gehören zum Hauptschritt, der sie
+ * auslöst, und halten ihn offen, bis sie abgeschlossen sind. Die fachliche
+ * Logik bleibt im Controller; hier wird nur projiziert.
+ */
+export interface MainStep {
+  /** Sichtbare Nummer (01–05). */
+  no: string;
+  /** Kapiteltitel (Storyline Understand → Share). */
   title: string;
+  /** Kurze Erklärung des Kapitels. */
+  subtitle: string;
+  /** Fachlicher Schrittname (wie in Spalte 2 und 3); als Tooltip und für Screenreader. */
+  label: string;
   icon: IconName;
-  tone: NodeTone;
-  /** Ausnahmezweig (03/05) wird rechts neben dem Gateway gezeichnet. */
-  exception?: boolean;
+  /** Zugehörige Prozessstufen; die erste ist der Hauptschritt selbst, weitere sind Ausnahmezweige. */
+  stages: readonly StepId[];
 }
 
-export const ROLE_LABEL: Record<NodeRole, string> = {
-  ai: 'KI-AGENT',
-  system: 'SYSTEM',
-  rule: 'REGEL',
-  human: 'MENSCH',
-  event: 'EREIGNIS',
-};
+export const MAIN_STEPS: readonly MainStep[] = [
+  { no: '01', title: 'Understand', subtitle: 'Klarheit über Anforderungen', label: 'Anforderungen bestimmen', icon: 'clipboard', stages: ['01'] },
+  { no: '02', title: 'Connect', subtitle: 'Wissen aus allen Systemen', label: 'Produktdaten zusammenführen', icon: 'layers', stages: ['02', '03'] },
+  { no: '03', title: 'Trust', subtitle: 'Verlässliche Produktdaten', label: 'Qualität & Plausibilität prüfen', icon: 'shield', stages: ['04', '05'] },
+  { no: '04', title: 'Create', subtitle: 'Ein digitaler Produktpass', label: 'DPP erzeugen', icon: 'gear', stages: ['06'] },
+  { no: '05', title: 'Share', subtitle: 'Wissen zugänglich machen', label: 'DPP bereitstellen', icon: 'globe', stages: ['07'] },
+];
 
-/** Reihenfolge und Metadaten der sieben Schritte; einzige Quelle für den Graphen. */
-export const STEPS: readonly StepMeta[] = [
-  { id: '01', role: 'ai', roleLabel: 'KI / REGEL', title: 'Anforderungen bestimmen', icon: 'sparkle', tone: 'violet' },
-  { id: '02', role: 'system', roleLabel: 'SYSTEM', title: 'Produktdaten zusammenführen', icon: 'card', tone: 'navy' },
-  { id: '03', role: 'ai', roleLabel: 'KI-AGENT', title: 'Daten nachfordern', icon: 'chat', tone: 'pink', exception: true },
-  { id: '04', role: 'ai', roleLabel: 'KI / REGELN / SYSTEM', title: 'Qualität & Plausibilität prüfen', icon: 'shield', tone: 'blue' },
-  { id: '05', role: 'human', roleLabel: 'MENSCH', title: 'Abweichung prüfen', icon: 'users', tone: 'orange', exception: true },
-  { id: '06', role: 'rule', roleLabel: 'REGEL / SYSTEM', title: 'DPP erzeugen', icon: 'gear', tone: 'green' },
-  { id: '07', role: 'system', roleLabel: 'SYSTEM', title: 'DPP bereitstellen', icon: 'card', tone: 'navy' },
-] as const;
+/** pending = noch nicht gestartet (wird nicht gerendert). */
+export type ProgressStatus = 'pending' | 'active' | 'completed';
 
-export const STEP_BY_ID = Object.fromEntries(STEPS.map((s) => [s.id, s])) as Record<StepId, StepMeta>;
+export interface ProgressStep extends MainStep {
+  status: ProgressStatus;
+  /** Eine Stufe dieses Hauptschritts wird gerade präsentiert (To-dos laufen). */
+  running: boolean;
+}
 
+const OPEN: ReadonlySet<StepStatus> = new Set(['active', 'waiting']);
 const REACHED: ReadonlySet<StepStatus> = new Set(['active', 'waiting', 'completed']);
 
 /**
- * Welche Verbindungen des Graphen bereits durchlaufen sind (durchgezogen und
- * farbig statt grau gepunktet). Rein aus dem Run-Zustand abgeleitet, damit
- * Graph und Prozessstatus nie auseinanderlaufen.
+ * Status je Hauptschritt, rein aus Run und Präsentation abgeleitet:
+ * - sichtbar erst, wenn eine seiner Stufen tatsächlich gestartet wurde – der
+ *   Abschluss des Vorgängers allein (Folgestufe "bereit") blendet nichts ein;
+ * - abgeschlossen erst, wenn der Hauptschritt abgeschlossen ist und kein
+ *   Ausnahmezweig mehr offen ist (Rücksprung 03 → 02 bzw. 05 → 04 inklusive).
  */
-export function flowState(s: WorkflowDemoState) {
-  const st = s.status;
-  const reached = (id: StepId) => REACHED.has(st[id]);
-  const gw1Evaluated = st['02'] === 'completed' || reached('03');
-  const gw2Evaluated = st['04'] === 'completed' || reached('05');
-  return {
-    toS01: reached('01'),
-    toS02: reached('02'),
-    toGw1: gw1Evaluated,
-    gw1Yes: reached('04'),
-    gw1No: reached('03'),
-    toGw2: gw2Evaluated,
-    gw2Yes: reached('06'),
-    gw2No: reached('05'),
-    toS07: reached('07'),
-    toEnd: s.activeStep === 'published',
-    /** Rücksprung 03 → 02 bzw. 05 → 04 wurde tatsächlich genommen. */
-    loop03: st['03'] === 'completed',
-    loop05: st['05'] === 'completed',
-  };
+export function progressSteps(run: WorkflowDemoState, runningStage: StageId | null): ProgressStep[] {
+  const st = run.status;
+  return MAIN_STEPS.map((m) => {
+    const [main, ...branches] = m.stages;
+    const running = runningStage !== null && (m.stages as readonly StageId[]).includes(runningStage);
+    const started =
+      running ||
+      m.stages.some((id) => st[id] === 'completed' || st[id] === 'waiting') ||
+      branches.some((id) => OPEN.has(st[id]));
+    const completed = !running && st[main] === 'completed' && !branches.some((id) => OPEN.has(st[id]));
+    const status: ProgressStatus = completed ? 'completed' : started ? 'active' : 'pending';
+    return { ...m, status, running };
+  });
 }
 
-export type FlowState = ReturnType<typeof flowState>;
+/** Anteil abgeschlossener Hauptschritte (0–100); nie zeitbasiert, nie nach sichtbaren Zeilen. */
+export function progressPercent(steps: readonly ProgressStep[]): number {
+  return Math.round((steps.filter((s) => s.status === 'completed').length / steps.length) * 100);
+}
+
+/**
+ * Sichtbarer Status einer Zeile. "In Bearbeitung" nur, solange tatsächlich gearbeitet wird;
+ * in der Pause bzw. beim Warten auf den nächsten Klick (z. B. vor einem Ausnahmezweig) nicht.
+ */
+export function stepStateText(step: ProgressStep, paused: boolean): string {
+  if (step.status === 'completed') return 'abgeschlossen';
+  if (step.status === 'pending') return 'ausstehend';
+  if (!step.running) return 'Wartet auf Fortsetzung';
+  return paused ? 'Pausiert' : 'In Bearbeitung';
+}
+
+/** Kurze Ansage des aktuellen Fortschritts für die höfliche Live-Region (ändert sich nur bei Statuswechseln). */
+export function progressAnnouncement(steps: readonly ProgressStep[], published: boolean, paused: boolean): string {
+  if (published) return 'Produktpass veröffentlicht.';
+  const open = steps.find((s) => s.status === 'active');
+  if (open) return `Kapitel ${open.no} ${open.title}: ${stepStateText(open, paused)}.`;
+  const done = steps.filter((s) => s.status === 'completed');
+  const last = done[done.length - 1];
+  return last ? `Kapitel ${last.no} ${last.title} abgeschlossen – ${done.length} von ${steps.length}.` : '';
+}
+
+/** Welche Stufe ein Klick auf den Hauptschritt zeigt: die laufende Stufe, sonst den Hauptschritt. */
+export function stageOf(step: ProgressStep, runningStage: StageId | null): StageId {
+  return step.running && runningStage ? runningStage : step.stages[0];
+}
 
 /**
  * Wurde die Stage in diesem Run bereits erreicht? Nicht erreichte Schritte

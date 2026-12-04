@@ -8,14 +8,14 @@ Presales-Demonstrator für den Digitalen Produktpass (Batterie). Story: **Betrof
 
 | Phase | Inhalt | Daten |
 | --- | --- | --- |
-| **1 – aktuell** | Showroom + fünf Fachseiten, alles klickbar, Detail-Drawer je Bereich. Nur Frontend, kein Backend. | Typisierte `DataField`s in `frontend/src/content/`, in der UI als „Illustrativ“ gekennzeichnet. |
+| **1 – aktuell** | Showroom + fünf Fachseiten, alles klickbar, Detail-Drawer je Bereich. Nur Frontend, kein Backend. | Typisierte `DataField`s in `frontend/src/content/`, in der UI zentral über den Demonstrator-Hinweis in der Kopfzeile gekennzeichnet. |
 | **2 – später, nicht ohne Freigabe beginnen** | Backend, Contracts, Integrationen, Rechte, Änderungsablauf. | Echte Quellen bzw. gekennzeichneter Referenzdatensatz (offen). Die Inhaltsschicht wird ersetzt, Komponenten bleiben. |
 
-Phase 1 erklärt, sie gibt keine echten Produkt-/Batteriepassdaten frei. Illustrative Ereignisse und QR-Szenarien müssen klar als illustrativ erscheinen.
+Phase 1 erklärt, sie gibt keine echten Produkt-/Batteriepassdaten frei. **Kennzeichnung (Entscheidung 04.12.2026):** genau ein Demonstrator-Hinweis für die ganze Anwendung, das Info-Symbol mit Tooltip in der Kopfzeile (`AppShell`, „Demonstrator mit Beispieldaten – keine echten Produkt- oder Batteriepassdaten, keine Rechtsberatung.“). Keine weiteren Kennzeichnungen wie „Illustrativ“, „Demo“, „(simuliert)“ oder „Mock“ je Feld, Ereignis, Karte oder QR-Szenario.
 
 ## Tech-Stack
 
-**Phase 1 (vorhanden):** React 18, TypeScript, Vite 5, react-router-dom 7, reines HTML/CSS. Keine UI-, State-, Animations- oder Chart-Bibliothek; Diagramme in SVG/CSS selbst bauen. Neue Dependencies nur mit Begründung (Nutzen, Größe, Wartung) und vorheriger Rückfrage.
+**Phase 1 (vorhanden):** React 18, TypeScript, Vite 5, react-router-dom 7, reines HTML/CSS. Keine UI-, State-, Animations- oder Chart-Bibliothek; Diagramme in SVG/CSS selbst bauen. Einzige Zusatzbibliothek: `uqr` (0.1.3, MIT, ohne Abhängigkeiten) für scanbare QR-Codes (Entscheidung 04.12.2026). Neue Dependencies nur mit Begründung (Nutzen, Größe, Wartung) und vorheriger Rückfrage.
 
 **Phase 2 (beschlossene Richtung, noch nicht umsetzen):**
 - ASP.NET Core Web API (aktuelle LTS), PostgreSQL, EF Core, **modularer Monolith** mit den Projekten `Api`, `Application`, `Domain`, `Infrastructure` unter einer `.sln`; Tests unter `backend/tests/`.
@@ -49,6 +49,7 @@ Zielkonflikt zwischen zwei verbindlichen Zielen: vor einer Grundsatzabweichung O
 | `/` | Showroom: 2.5D-Produktwahl, schlanker Header ohne Navigation. Fünf Produktgruppen; nur Batterie führt weiter, die vier anderen sind „in Vorbereitung“ und nicht navigierbar. | `assets/01_showroom.png` |
 | `/products/:productId/oem` | Produktcockpit: BOM, Engineering, Wertschöpfung, Änderung, PCF, DPP | `pages/01_OEM.md`, `assets/02_oem.png` |
 | `/products/:productId/customer` | Öffentlich zulässige Batteriepass-Sicht, mobil gedacht | `pages/02_ENDKUNDE.md`, `assets/03_endkunde.png` |
+| `/passport/:passportId` | Öffentliche Pass-Seite fürs Smartphone (derzeit nur `BAT-00200`, Battery X-200 aus dem DPP-Workflow), ohne Shell/Navigation, nur Logo und Demonstrator-Hinweis. Aufbau nach dem GS1-/EECC-DPP-Beispiel (Inhaltsstruktur, nicht Branding): Kopf mit Bild, Kennungs-Chips, URL, QR (Link kopieren, SVG herunterladen), Ebenenfilter (Modell/Komponente/Werk/Einzelstück), Reiter „Produktpass“ (aufklappbare Abschnitte je Kategorie, Wirtschaftsakteur, Komponenten) und „Historie“ (nur belegte Ereignisse, Datum nur wenn vorhanden). Nachweise öffentlich nur als „liegt vor“. Ziel des großen QR-Codes im Workflow-Schritt „Produktpass veröffentlicht“; zeigt nur Attribute der Zugriffsklasse „öffentlich“ aus dem konsolidierten Workflow-Datensatz (`features/workflow/passport.ts`). | – |
 | `/products/:productId/supplier` | Eigener Beitrag, Nachweise, Status, Transport | `pages/03_ZULIEFERER.md`, `assets/04_zulieferer.png` |
 | `/products/:productId/footprint` | Corporate Scopes, CCF/PCF, Daten-Röntgenblick, Herkunft | `pages/04_CO2_SCOPES_DATENFLUSS.md`, `assets/05_co2_scopes.png` |
 | `/products/:productId/aftersales` | Erkennen, Handeln, Weiterentwickeln: Feedback, Service, Zirkularität | `pages/05_AFTERSALES.md`, `assets/06_aftersales.png` |
@@ -103,7 +104,7 @@ Phase 2: API + generierter TS-Client → ApiAdapter → useField/useSection → 
 
 - **Fachwerte stehen nie hartkodiert in Komponenten.** Sie werden nur über die Hooks gelesen (`useField(key)`, `useSection`). Statische Texte im JSX sind erlaubt, Beispielwerte und KPIs nicht. `0` ist kein „fehlt“.
 - Eine Feldidentität pro semantischem Schlüssel und Produktkontext; Produktname, Gewicht, PCF u. a. dürfen sich zwischen Seiten nicht unterscheiden. Einheiten und Feldbezeichnungen bleiben konsistent.
-- `illustrative` wird als „Illustrativ“ gekennzeichnet, `imported` (vom Nutzer lokal geladen, ungeprüft; derzeit nur Datastructure) als „Importiert · ungeprüft“, `unavailable` als „nicht verfügbar“. **`live` kommt in Phase 1 nicht vor**, auch nicht für importierte Daten. Phase 2 hebt die Markierung pro Feld auf, sobald es live gebunden ist.
+- `illustrative` erhält keine eigene Kennzeichnung (zentraler Hinweis in der Kopfzeile), `imported` (vom Nutzer lokal geladen, ungeprüft; derzeit nur Datastructure) als „Importiert · ungeprüft“, `unavailable` als „nicht verfügbar“. **`live` kommt in Phase 1 nicht vor**, auch nicht für importierte Daten. Phase 2 hebt die Markierung pro Feld auf, sobald es live gebunden ist.
 - Darstellungskomponenten greifen nie direkt auf `content/*.ts` zu.
 - `FieldStatus`, fachlicher Prüfstatus (z. B. `complete`, `in_review`, `open`, `invalid`, `unknown`) und Berechtigung sind getrennte Konzepte.
 - Den Adapter in Phase 2 kompatibel um Lade-, Fehler-, Rechte-, Frische- und Herkunftszustände erweitern. Keine Abstraktion für eine noch nicht vorhandene API bauen.
@@ -112,8 +113,8 @@ Phase 2: API + generierter TS-Client → ApiAdapter → useField/useSection → 
 
 - **Regulatorik:** EU-Batterieverordnung (EU) 2023/1542 (Art. 77, Anhang XIII) und ESPR. Vor verbindlicher Feldklassifikation die aktuellen Vorgaben prüfen: https://eur-lex.europa.eu/eli/reg/2023/1542/oj. Ein DPP-Datenfeld ist nicht jeder beliebige Nachhaltigkeitsindikator; Pflicht, optional und illustrativ unterscheiden. Rechtsstatus nie aus Screenshot-Labels ableiten. AAS/IDTA sind mögliche Austausch-/Semantikstandards; eine eigene AAS-Laufzeit ist nicht Teil von Phase 1.
 - **Emissionen:** CCF ist die organisationsbezogene Bilanz, PCF die produktbezogene, Scopes 1–3 eine unternehmensperspektivische Klassifikation. Nicht blind addieren: PCF nur mit funktioneller Einheit, Systemgrenze, Methode, Allokation, Faktor-/Rechenversion und Datenqualität. Ein Zulieferer-„Scope 1“ ist aus OEM-Sicht nicht automatisch dessen Scope 1. Keine erfundenen Einsparquoten; Prozentänderungen nur gegen eine vergleichbare Baseline. Beispiel: `PCF = Σ(Aktivitätsdaten × verifizierter Emissionsfaktor × gültige Allokation)`.
-- **Öffentliche Sicht:** zeigt nur zulässige Felder. Lieferantenpreise, geschützte Rezepturen, BMS-Telemetrie und personenbezogene Serviceinformationen werden nie allein durch die Perspektivenwahl sichtbar. Ein QR-Szenario zeigt keine echten URLs, privaten IDs oder Zugänge.
-- **KPI-Transparenz:** Jede Kennzahl erklärt auf Klick Definition, Einheit, Zeitraum, Bilanzgrenze, Quelle und Aktualität (in Phase 1 als illustrativ).
+- **Öffentliche Sicht:** zeigt nur zulässige Felder. Lieferantenpreise, geschützte Rezepturen, BMS-Telemetrie und personenbezogene Serviceinformationen werden nie allein durch die Perspektivenwahl sichtbar. Ein QR-Szenario zeigt keine privaten IDs oder Zugänge und keine externen URLs. Ausnahme (Entscheidung 04.12.2026): Der QR-Code im Workflow-Abschluss verlinkt scanbar auf die eigene Pass-Seite des Demonstrators (`/passport/:passportId`); Basisadresse aus `VITE_PUBLIC_BASE_URL`, sonst die aktuelle Adresse.
+- **KPI-Transparenz:** Jede Kennzahl erklärt auf Klick Definition, Einheit, Zeitraum, Bilanzgrenze, Quelle und Aktualität .
 - **Was-wäre-wenn (OEM-Änderungspanel):** Eine Vorschau ist klar als vorläufig/nicht persistent markiert und wird nie als aktuelle DPP-Zahl verbreitet. Eine Änderung wirkt nur auf belegbar abhängige Werte, z. B. Komponentengewicht → Produktmasse, PCF-Materialbeitrag, Transport, DPP-Felder. Nicht betroffen sind gemessener SoH, historische Serviceevents, Nennspannung, Garantie und Unternehmens-Scopes.
 
 ### Zielbild Phase 2 (Orientierung, kein Auftrag)
@@ -150,9 +151,9 @@ Härtegrade: **BLOCKER** muss für die betroffene Änderung bestehen, sonst nich
 | G2 | Blocker | Lint ohne Errors, keine ungenutzten Imports/Variablen/Dateien (sobald Lint eingerichtet ist). | jeder Codechange |
 | G3 | Blocker | Tests für betroffene Logik grün; neue Regeln und Fehlerfälle bekommen Tests (sobald Vitest eingerichtet ist). | Feld-/Hook-/State-/Routing-/Formatierungsänderung |
 | G4 | Blocker | Keine hartkodierten Fachwerte in Pages/Karten/Charts; Zugriff nur über `useField`/`useSection`. | Daten-/UI-Change |
-| G5 | Blocker | `illustrative` und `imported` sichtbar gekennzeichnet, `unavailable` → „nicht verfügbar“, kein `live`; keine implizit echte Compliance-/PCF-/SoH-/Servicebehauptung. | Daten-/UI-Change |
+| G5 | Blocker | Zentraler Demonstrator-Hinweis in der Kopfzeile vorhanden; `imported` sichtbar als „Importiert · ungeprüft“, `unavailable` → „nicht verfügbar“, kein `live`; keine zusätzlichen Demo-/Illustrativ-Kennzeichnungen. | Daten-/UI-Change |
 | G6 | Blocker | Aktive Elemente per Maus **und** Tastatur bedienbar, sichtbarer Fokus; Drawer mit Escape, Fokus-Rückgabe und verständlicher Beschriftung; keine Klickattrappen. | interaktive UI |
-| G7 | Release | `/`, fünf Fachrouten und vier Bereichsrouten laden; eine Header- und eine Sidebar-Implementierung; Batterie → OEM; vier Gruppen „in Vorbereitung“; `productId` bleibt beim Perspektivenwechsel erhalten. | Routing/Shell, Release |
+| G7 | Release | `/`, fünf Fachrouten, vier Bereichsrouten und `/passport/BAT-00200` laden; eine Header- und eine Sidebar-Implementierung; Batterie → OEM; vier Gruppen „in Vorbereitung“; `productId` bleibt beim Perspektivenwechsel erhalten. | Routing/Shell, Release |
 | G8 | Release | Showroom bei `prefers-reduced-motion` und mobil (z. B. 390×844) ohne Parallax nutzbar und ohne unbenutzbare horizontale UI; Kontraste, Alt-Texte, Fokus geprüft. | Showroom, Release |
 | G9 | Release | **Initial geladene Showroom-Bilder < 500.000 Bytes** je Profil (Messung siehe unten). Bei Überschreitung vorher den Trade-off klären. | Assetänderung, Release |
 | G10 | Baseline | Initiales JS (übertragen), Route-Chunks, LCP und CLS messen; Regressionen untersuchen. | Bundle-/UI-Change, Release |
@@ -166,7 +167,7 @@ Härtegrade: **BLOCKER** muss für die betroffene Änderung bestehen, sonst nich
 **Messhäufigkeit:** pro Codeänderung betroffene Tests, Typecheck/Build und statische Checks; pro UI-/Asset-Änderung die betroffene Lade-/Accessibility-Prüfung; vor Release E2E-Smoke und Budget-Check. E2E nicht bei jedem CSS-Edit voll ausführen, aber vollständig bei Shell-/Routing-Änderungen und vor Release.
 
 **Kernfälle für Tests (bei Einrichtung der Testumgebung):**
-- Unit/Komponente: `useField` liefert Wert, Einheit, Status, Quelle; fehlender Key → „nicht verfügbar“ (nie leeres Feld); `0` bleibt ein Wert; Statusbadge zeigt `illustrative` korrekt und `live` kommt in Phase 1 nicht vor; Drawer öffnet, schließt mit Escape und gibt den Fokus zurück; Darstellungskomponenten greifen nicht direkt auf `content/*.ts` zu; ein Produktwechsel hinterlässt keinen alten Drawer-/Filter-/Feldkontext.
+- Unit/Komponente: `useField` liefert Wert, Einheit, Status, Quelle; fehlender Key → „nicht verfügbar“ (nie leeres Feld); `0` bleibt ein Wert; Statusbadge zeigt `imported`/`unavailable` korrekt, `illustrative` ohne Badge, und `live` kommt in Phase 1 nicht vor; Drawer öffnet, schließt mit Escape und gibt den Fokus zurück; Darstellungskomponenten greifen nicht direkt auf `content/*.ts` zu; ein Produktwechsel hinterlässt keinen alten Drawer-/Filter-/Feldkontext.
 - E2E-Smoke (Playwright): Showroom zeigt fünf Gruppen und Batterie führt zu OEM; alle fünf Fachseiten erreichbar mit erhaltener `productId` und ohne zweite Shell; jedes aktive Kernelement öffnet den Drawer oder navigiert sinnvoll (Tab → Enter/Space → Escape → Fokus zurück); Mobil- und Reduced-Motion-Ansicht bedienbar; keine „Live“-Behauptung und keine Simulation echter Lieferantenzugriffe.
 
 **Abschlussbericht** (im Chat oder PR-Text, keine neue Log-Datei; kein Eintrag für reine Format-/CSS-Fixes):

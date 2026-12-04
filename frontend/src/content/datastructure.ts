@@ -24,7 +24,7 @@ const show = (v: ViewValue['value'] | undefined): string | number | undefined =>
 const UNVERIFIED = 'Provenienz nicht verifiziert (verified = false); keine Compliance-Aussage.';
 
 const originText = (e: SessionEntry | { origin: SessionEntry['origin']; fileName: string }) =>
-  e.origin === 'import' ? `Geladen aus „${e.fileName}“ (lokaler Import, ungeprüft).` : 'Beispielinstanz aus dem Übergabepaket (erfundene Demowerte).';
+  e.origin === 'import' ? `Geladen aus „${e.fileName}“ (lokaler Import, ungeprüft).` : 'Beispielinstanz aus dem Übergabepaket.';
 
 function build(state: SessionState): AasRegistry {
   const env = sessionEnvironment(state);
@@ -138,7 +138,7 @@ function build(state: SessionState): AasRegistry {
       aasField('aas.condition.stateOfHealth', 'Gesundheitszustand (SoH)', '02035-5', null, vm.condition.stateOfHealthDemoOnly, {
         unit: '%',
         note:
-          'Für SoH ist kein Feld in der offiziellen 02035-5-Struktur bestätigt. Ein Wert erscheint nur über den nicht offiziellen Demo-Alias StateOfHealthPercent; SoH wird nicht aus SoC oder StateOfCertifiedEnergy abgeleitet.',
+          'Für SoH ist kein Feld in der offiziellen 02035-5-Struktur bestätigt. Ein Wert erscheint nur über den nicht offiziellen Alias StateOfHealthPercent; SoH wird nicht aus SoC oder StateOfCertifiedEnergy abgeleitet.',
       }),
     ],
   });

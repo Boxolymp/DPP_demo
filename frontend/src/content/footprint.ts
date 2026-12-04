@@ -39,7 +39,7 @@ const stageIds = c.group('footprint.stage', stages, (r, id) => ({
 
 c.add('footprint.rules', {
   title: 'Relevanz für den Batteriepass (PCF)',
-  summary: 'Welche Lebenszyklusphasen im Produkt-CO₂-Fußabdruck enthalten sind und ab wann welche Daten verpflichtend sind, folgt einem versionierten Regelwerk. Die Demo trifft dazu keine eigenen Aussagen.',
+  summary: 'Welche Lebenszyklusphasen im Produkt-CO₂-Fußabdruck enthalten sind und ab wann welche Daten verpflichtend sind, folgt einem versionierten Regelwerk.',
   fields: [
     fld('footprint.rules.phase', 'Enthaltene Lebenszyklusphase', 'Herstellung', { src: 'Regelwerk' }),
     fld('footprint.rules.pcf', 'Zeitpunkt für PCF-Daten', undefined, {

@@ -12,7 +12,7 @@ import {
   ROLE_LABEL,
   SOURCE_KIND_LABEL,
 } from './regulatory/model';
-import { REG_ASSESSMENT as A, REG_INPUT } from './regulatory/mock';
+import { REG_ASSESSMENT as A } from './regulatory/mock';
 import {
   countsText,
   deadlines,
@@ -98,7 +98,7 @@ function CurrencyBlock({ done }: { done: (id: string) => boolean }) {
     <>
       <KV
         rows={[
-          { label: 'Prüfzeitpunkt', value: `${fmtDate(A.assessmentDate)} (simuliert)` },
+          { label: 'Prüfzeitpunkt', value: fmtDate(A.assessmentDate) },
           {
             label: 'Quellenabdeckung',
             value: <Chip tone={gaps ? 'open' : 'info'}>{`${A.coverage.retrieved} von ${A.coverage.expected} · relativ zum Prüfumfang`}</Chip>,
@@ -136,7 +136,7 @@ function CurrencyBlock({ done }: { done: (id: string) => boolean }) {
             <div key={change.id} className="wf-reg__change">
               <div className="wf-reg__line">
                 <strong>Erkannte Änderung · {act}</strong>
-                <Chip tone={activated ? 'info' : 'open'}>{activated ? 'fachlich freigegeben (Mock)' : 'Freigabe ausstehend'}</Chip>
+                <Chip tone={activated ? 'info' : 'open'}>{activated ? 'fachlich freigegeben' : 'Freigabe ausstehend'}</Chip>
               </div>
               <span className="wf-reg__sub">
                 {change.ref} · {change.subject}
@@ -295,7 +295,7 @@ function CatalogBlock({ handedOver }: { handedOver: boolean }) {
           { label: 'Version', value: A.catalogVersion },
           { label: 'Produkt / Revision', value: `${A.productId} · ${A.productRevision}` },
           { label: 'Unternehmen / Markt', value: `${A.companyId} · ${A.marketContext.market}` },
-          { label: 'Bewertungsstichtag', value: `${fmtDate(A.assessmentDate)} (simuliert)` },
+          { label: 'Bewertungsstichtag', value: fmtDate(A.assessmentDate) },
           { label: 'Regelbasis', value: `Batteriepass ${A.ruleSetVersion}` },
           { label: 'Anforderungen', value: `${A.requirements.length} · ${countsText(A.counts)}` },
           {
@@ -341,7 +341,6 @@ export function RegulatoryResult({ run, view }: { run: WorkflowDemoState; view: 
       view={view}
       emptyIcon="scale"
       emptyText={EMPTY_TEXT}
-      disclaimer={`Simulierte Analyse auf Mock-Regelbasis (${REG_INPUT.ruleSetVersion}) – keine Rechtsberatung und keine Aussage über die Erfüllung der Pflichten. Rechtsbeispiele (CELEX 32023R1542, 32025R1561) vor externer Präsentation gegen den maßgeblichen Rechtsstand prüfen.`}
     />
   );
 }

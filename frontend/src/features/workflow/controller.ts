@@ -61,7 +61,7 @@ function events(...specs: EventSpec[]): WorkflowEvent[] {
 export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
   runSeq += 1;
   return {
-    runId: `demo-run-${Date.now()}-${runSeq}`,
+    runId: `run-${Date.now()}-${runSeq}`,
     scenario,
     activeStep: 'start',
     selectedStep: 'start',
@@ -85,7 +85,7 @@ export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
       dataspace: 'pending',
       verification: 'pending',
     },
-    events: events(['start', 'Prozessinstanz initialisiert', `${DEMO_PRODUCT.name} · Demo-Run`, 'info']),
+    events: events(['start', 'Prozessinstanz initialisiert', `${DEMO_PRODUCT.name} · Prozessinstanz`, 'info']),
     simulated: true,
   };
 }
@@ -144,7 +144,7 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         { requirementsVersion: REG_ASSESSMENT.catalogVersion },
         { '01': 'completed', '02': 'active' },
         '02',
-        events(['01', 'Anforderungskatalog erstellt', `${REG_ASSESSMENT.catalogVersion} · Policy Automation (simuliert)`]),
+        events(['01', 'Anforderungskatalog erstellt', `${REG_ASSESSMENT.catalogVersion} · Policy Automation`]),
       );
 
     case '02': {
@@ -156,7 +156,7 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
           '03',
           events(
             ['02', 'Vollständigkeitsprüfung: Pflichtdaten fehlen', `${state.openGaps} offene Datenpunkte`, 'warning'],
-            ['03', 'Nachforderung erzeugt', 'Supplier Portal · simuliert', 'info'],
+            ['03', 'Nachforderung erzeugt', 'Supplier Portal', 'info'],
           ),
         );
       }
@@ -177,8 +177,8 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         { '03': 'completed', '02': 'active' },
         '02',
         events(
-          ['03', 'Lieferantenantwort eingegangen', 'simuliert · Supplier Portal'],
-          ['02', 'Erneute Zusammenführung', 'zurück zu Schritt 02', 'info'],
+          ['03', 'Lieferantenantwort eingegangen', 'Supplier Portal'],
+          ['02', 'Erneute Zusammenführung', 'zurück zu „Produktdaten zusammenführen“', 'info'],
         ),
       );
 
@@ -191,7 +191,7 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
           '05',
           events(
             ['04', 'Nicht eindeutiger Konflikt erkannt', 'Gehäusemasse PDM ↔ Lieferant', 'warning'],
-            ['05', 'Eskalation an Fachbereich', 'Schritt 05 · Mensch', 'info'],
+            ['05', 'Eskalation an Fachbereich', 'Abweichung prüfen · Mensch', 'info'],
           ),
         );
       }
@@ -213,7 +213,7 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         '04',
         events(
           ['05', 'Entscheidung dokumentiert', 'belegter Wert 40 kg · PDM Rev. 03'],
-          ['04', 'Erneute Qualitätsprüfung', 'zurück zu Schritt 04', 'info'],
+          ['04', 'Erneute Qualitätsprüfung', 'zurück zu „Qualität & Plausibilität prüfen“', 'info'],
         ),
       );
 
@@ -246,12 +246,12 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         'published',
         events(
           ['07', 'AAS-DPP bereitgestellt', 'Asset Administration Shell mit DPP-Daten'],
-          ['07', 'Kennung bei der EU DPP Registry registriert', 'simuliert · Demo-Referenz'],
-          ['07', 'DPP-URL erzeugt und verknüpft', 'Demo-Pfad, keine Veröffentlichung'],
+          ['07', 'Kennung bei der EU DPP Registry registriert', 'Registry-Kennung vergeben'],
+          ['07', 'DPP-URL erzeugt und verknüpft', 'mit Data Carrier verknüpft'],
           ['07', 'QR-Code zugeordnet', 'Data Carrier · Vorschau'],
           ['07', 'Zugriffsrechte gesetzt', 'öffentlich / berechtigt / behördlich'],
           ['07', 'Datenraum-Anbindung aktiviert', 'optional, Catena-X', 'info'],
-          ['07', 'Erreichbarkeit geprüft', 'simuliert'],
+          ['07', 'Erreichbarkeit geprüft', 'DPP Service erreichbar'],
           ['07', 'Version 1.0 veröffentlicht', `Revision: ${DEMO_PRODUCT.revision}`],
           ['published', 'An Workflow zurückgespielt: Produktpass veröffentlicht'],
         ),

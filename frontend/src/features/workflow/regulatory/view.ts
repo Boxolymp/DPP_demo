@@ -35,7 +35,7 @@ export function countsText(counts: Record<Applicability, number>): string {
 }
 
 const RETRIEVAL_LABEL: Record<SourceCheck['retrieval'], string> = {
-  retrieved: 'abgerufen (simuliert)',
+  retrieved: 'abgerufen',
   unavailable: 'nicht verfügbar',
   missing: 'nicht im Register',
 };
@@ -101,7 +101,7 @@ export function todoViews(a: Assessment): Record<string, TodoView> {
         { label: 'Produkt-ID', value: p.productId },
         { label: 'Objekttyp (PDM)', value: p.objectType },
         { label: 'Revision', value: p.revision },
-        { label: 'Herkunft', value: `${p.sourceSystem} · Datenstand ${fmtDate(p.dataAsOf)} (Mock)`, tone: 'info' },
+        { label: 'Herkunft', value: `${p.sourceSystem} · Datenstand ${fmtDate(p.dataAsOf)}`, tone: 'info' },
       ],
       summary: `${p.name} · ${p.productId} · ${p.revision} (${p.sourceSystem})`,
     },
@@ -178,7 +178,7 @@ export function todoViews(a: Assessment): Record<string, TodoView> {
         },
         {
           label: 'Aktualität',
-          value: `Abgleich zum ${fmtDate(a.assessmentDate)} (simuliert)${drafts ? ` · ${drafts} Rechtsakt im Entwurf` : ''}`,
+          value: `Abgleich zum ${fmtDate(a.assessmentDate)}${drafts ? ` · ${drafts} Rechtsakt im Entwurf` : ''}`,
           tone: drafts ? 'warn' : 'info',
         },
       ],
@@ -200,7 +200,7 @@ export function todoViews(a: Assessment): Record<string, TodoView> {
               {
                 label: 'Freigabe',
                 value: activated
-                  ? `Regelversion ${change.ruleVersionAfter} fachlich freigegeben (Mock) – Neubewertung in R07`
+                  ? `Regelversion ${change.ruleVersionAfter} fachlich freigegeben – Neubewertung in R07`
                   : 'Freigabe bzw. Quellenbeleg ausstehend',
                 tone: activated ? ('info' as const) : ('open' as const),
               },
@@ -218,7 +218,7 @@ export function todoViews(a: Assessment): Record<string, TodoView> {
         })),
         {
           label: 'Stichtage getrennt',
-          value: `Bewertung ${fmtDate(a.assessmentDate)} (simuliert) · Inverkehrbringen ${a.plannedPlacementDate ? fmtDate(a.plannedPlacementDate) : 'offen'}`,
+          value: `Bewertung ${fmtDate(a.assessmentDate)} · Inverkehrbringen ${a.plannedPlacementDate ? fmtDate(a.plannedPlacementDate) : 'offen'}`,
           tone: 'neutral',
         },
       ],
@@ -239,7 +239,7 @@ export function todoViews(a: Assessment): Record<string, TodoView> {
       findings: [
         { label: 'Katalog', value: `${a.catalogId} · ${a.catalogVersion}`, tone: 'active' },
         { label: 'Kontextbindung', value: `${a.productId} ${a.productRevision} · ${a.companyId} · ${a.marketContext.market}` },
-        { label: 'Bewertungsstichtag', value: `${fmtDate(a.assessmentDate)} (simuliert)` },
+        { label: 'Bewertungsstichtag', value: fmtDate(a.assessmentDate) },
         { label: 'Regelbasis', value: `Batteriepass ${a.ruleSetVersion}` },
         { label: 'Statussummen', value: countsText(a.counts) },
         { label: 'Offene Klärungspunkte', value: String(a.openIssues.length), tone: a.openIssues.length ? 'warn' : 'info' },
@@ -272,7 +272,7 @@ export interface Deadline {
 }
 
 export function deadlines(a: Assessment): Deadline[] {
-  const items: Deadline[] = [{ date: a.assessmentDate, label: 'Bewertungsstichtag (simuliert)', more: 0, tone: 'neutral' }];
+  const items: Deadline[] = [{ date: a.assessmentDate, label: 'Bewertungsstichtag', more: 0, tone: 'neutral' }];
   if (a.plannedPlacementDate) items.push({ date: a.plannedPlacementDate, label: 'Geplantes Inverkehrbringen', more: 0, tone: 'info' });
   for (const o of a.obligations) {
     if (!o.applicableFrom || o.status === 'not_applicable' || o.applicableFrom < a.assessmentDate) continue;

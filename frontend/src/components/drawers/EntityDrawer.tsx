@@ -14,7 +14,7 @@ function FieldRow({ f }: { f: DataField }) {
     <li className="drawer__field">
       <div className="drawer__field-head">
         <span className="drawer__field-label">{f.label}</span>
-        <Badge tone={STATUS_TONE[f.status]}>{STATUS_LABEL[f.status]}</Badge>
+        {f.status !== 'illustrative' && <Badge tone={STATUS_TONE[f.status]}>{STATUS_LABEL[f.status]}</Badge>}
       </div>
       <div className="drawer__field-value">{formatValue(f)}</div>
       <dl className="drawer__meta">
@@ -145,9 +145,6 @@ export function EntityDrawer() {
         <div className="drawer__body">
           {target.type === 'section' ? <SectionBody id={target.id} /> : <FieldBody fieldKey={target.key} />}
         </div>
-        <p className="drawer__note">
-          Demonstrator: Werte sind illustrativ oder stammen aus einem lokalen, ungeprüften Import. Die Datenanbindung folgt in Phase 2.
-        </p>
       </aside>
     </div>
   );

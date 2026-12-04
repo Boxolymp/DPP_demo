@@ -3,7 +3,6 @@ import { STEP_DETAIL } from './fixtures';
 import { REG_TODO_VIEWS } from './regulatory/mock';
 import { RESULT_BLOCKS } from './regulatory/view';
 import { usedSources, workingAgent, type TaskState } from './tasks';
-import { todoDuration } from './timing';
 
 describe('Hub-Inhalte je Schritt', () => {
   for (const [stage, d] of Object.entries(STEP_DETAIL)) {
@@ -32,10 +31,6 @@ describe('Stufe 01 – Anforderungen bestimmen (R01–R09)', () => {
 
   it('ersetzt die To-do-Liste durch die neun fachlichen Schritte in Reihenfolge', () => {
     expect(tasks.map((t) => t.id)).toEqual(['R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08', 'R09']);
-  });
-
-  it('netto 90 s Präsentationsdauer, je To-do konfiguriert', () => {
-    expect(tasks.map((t) => todoDuration(t.duration))).toEqual([5000, 10000, 10000, 8000, 12000, 15000, 12000, 10000, 8000]);
   });
 
   it('jedes To-do hat Befunde und eine Kurzfassung', () => {

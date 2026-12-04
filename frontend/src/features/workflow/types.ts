@@ -1,5 +1,4 @@
 import type { IconName } from '../../components/ui/Icon';
-import type { TodoWeight } from './timing';
 
 /** Nummerierte Hauptschritte des DPP-Prozesses (03/05 sind Ausnahmezweige). */
 export type StepId = '01' | '02' | '03' | '04' | '05' | '06' | '07';
@@ -78,8 +77,6 @@ export interface AgentTask {
   sources?: string[];
   tag?: string;
   tagTone?: CockpitTone;
-  /** Präsentationsdauer: ms oder Gewichtung; Standard siehe timing.ts. */
-  duration?: number | TodoWeight;
 }
 
 /** Einzelbefund in der Inline-Detailansicht eines To-dos. */
@@ -117,8 +114,6 @@ export interface StepDetail {
   icon: IconName;
   /** Ton des Kopf-Punkts (gelb bei KI-Schritten, blau bei System …). */
   headTone: CockpitTone;
-  /** Auftrag vom Workflowmanagement. */
-  assignment: string;
   hubTitle: string;
   hubSublabel: string;
   hubIcon: IconName;
@@ -137,8 +132,6 @@ export interface StepDetail {
   banner?: string;
   /** Zusätzlich das kumulierte Ereignisprotokoll des Runs zeigen (Abschluss). */
   showEventLog?: boolean;
-  /** Sichtbarer Simulationshinweis über der Aufgabenliste. */
-  demoHint?: string;
 }
 
 export interface WorkspaceRow {

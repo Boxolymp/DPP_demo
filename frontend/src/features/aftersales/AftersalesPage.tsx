@@ -45,8 +45,7 @@ function FeaturedUseCase() {
       <p className="muted">{useCase.summary}</p>
       <button type="button" className="featured__row" onClick={() => openSection('aftersales.featured')}>
         <Icon name="doc" />
-        <span>Beispielereignisse ansehen</span>
-        <Badge>Illustrativ</Badge>
+        <span>Ereignisse ansehen</span>
         <Icon name="chevron" size={16} />
       </button>
       <button type="button" className="btn btn--primary featured__cta" onClick={() => openSection(FEATURED_USE_CASE_ID)}>

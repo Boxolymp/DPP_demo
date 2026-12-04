@@ -5,7 +5,7 @@ import { DetailPanel } from './DetailPanel';
 import { IntroSlot } from './IntroSlot';
 import { controlView, introProgress, stageView } from './presentation';
 import { ProductWorkspace } from './ProductWorkspace';
-import { WorkflowGraph } from './WorkflowGraph';
+import { WorkflowProgress } from './WorkflowProgress';
 import { useWorkflow } from './useWorkflow';
 import type { Scenario, StageId } from './types';
 
@@ -54,11 +54,8 @@ export function WorkflowCockpit() {
           DPP-Workflow – Von Produktdaten zum Produktpass
         </h1>
         <div className="wf-cockpit__controls">
-          <span className="wf-demo-badge">
-            <Icon name="info" size={13} /> Demo · Beispieldaten
-          </span>
           <label className="wf-scenario">
-            <span className="sr-only">Szenario wählen (setzt den Demo-Run zurück)</span>
+            <span className="sr-only">Szenario wählen (setzt den Ablauf zurück)</span>
             <select value={run.scenario} onChange={(e) => reset(e.target.value as Scenario)}>
               {SCENARIOS.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -87,19 +84,19 @@ export function WorkflowCockpit() {
             className={`wf-pause${show.paused ? ' is-paused' : ''}`}
             onClick={togglePause}
             disabled={show.phase !== 'running'}
-            aria-label={show.paused ? 'Demo fortsetzen' : 'Demo pausieren'}
-            title={show.paused ? 'Demo fortsetzen' : 'Demo pausieren'}
+            aria-label={show.paused ? 'Workflow fortsetzen' : 'Workflow pausieren'}
+            title={show.paused ? 'Workflow fortsetzen' : 'Workflow pausieren'}
           >
             <Icon name={show.paused ? 'playSolid' : 'pause'} size={18} />
           </button>
-          {/* Überspringen: alle Schritte sofort abschließen, danach Ergebnisse je Schritt im Graphen anklicken. */}
+          {/* Überspringen: alle Schritte sofort abschließen, danach Ergebnisse je Schritt links in der Fortschrittsliste anklicken. */}
           <button
             type="button"
             className="wf-skip"
             onClick={skip}
             disabled={show.phase === 'completed'}
-            aria-label="Demo überspringen"
-            title="Demo überspringen – alle Schritte sofort abschließen und Ergebnisse je Schritt anzeigen"
+            aria-label="Workflow überspringen"
+            title="Workflow überspringen – alle Schritte sofort abschließen und Ergebnisse je Schritt anzeigen"
           >
             <Icon name="skip" size={18} />
           </button>
@@ -107,13 +104,13 @@ export function WorkflowCockpit() {
       </div>
 
       <div className="wf-grid">
-        <WorkflowGraph state={run} runningStage={runningStage} onSelect={selectStep} />
+        <WorkflowProgress state={run} runningStage={runningStage} paused={show.paused} onSelect={selectStep} />
         <div className={`wf-slot${intro.agents ? ' is-shown' : ''}`}>
           {intro.agents ? (
             <DetailPanel key={`${run.runId}-${run.selectedStep}`} stage={run.selectedStep} run={run} view={view} />
           ) : (
             <IntroSlot no={2} icon="robot" title="Agenten bei der Arbeit">
-              Hier arbeiten die Agenten Schritt für Schritt, sobald die Demo startet – Start über „Demo starten“ oben rechts.
+              Hier arbeiten die Agenten Schritt für Schritt, sobald der Workflow startet – Start über „Workflow starten“ oben rechts.
             </IntroSlot>
           )}
         </div>

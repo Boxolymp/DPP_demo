@@ -18,7 +18,7 @@ function stepView(stage: StageId, state: WorkflowDemoState): Pick<StepWorkspace,
   return {
     rows: publishingRows(state),
     headline: isPublished(state)
-      ? { text: 'DPP bereitgestellt (simuliert)', sub: `Bereitstellungsmodell: ${mode} · DPP v${state.dppVersion}`, tone: 'ok' }
+      ? { text: 'DPP bereitgestellt', sub: `Bereitstellungsmodell: ${mode} · DPP v${state.dppVersion}`, tone: 'ok' }
       : { text: 'Bereitstellung vorbereitet', sub: `Bereitstellungsmodell: ${mode} · noch nicht veröffentlicht`, tone: 'info' },
   };
 }

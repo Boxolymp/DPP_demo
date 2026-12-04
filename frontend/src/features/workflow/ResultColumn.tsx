@@ -46,7 +46,6 @@ export function ResultColumn({
   view,
   emptyIcon,
   emptyText,
-  disclaimer,
 }: {
   blocks: readonly Block[];
   content: Record<string, ReactNode>;
@@ -54,7 +53,6 @@ export function ResultColumn({
   view: StageView;
   emptyIcon: IconName;
   emptyText: Record<StageView['mode'], string>;
-  disclaimer: ReactNode;
 }) {
   const released = blocks.filter((b) => b.dependsOnTodoIds.some(done));
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -90,9 +88,6 @@ export function ResultColumn({
             </section>
           ))
         )}
-        <p className="wf-ws__note wf-reg__disclaimer">
-          <Icon name="info" size={13} /> {disclaimer}
-        </p>
       </div>
     </div>
   );

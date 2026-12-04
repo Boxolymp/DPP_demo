@@ -66,7 +66,7 @@ export function ShowroomPage() {
       <ShowroomDecor />
 
       {/* Zugang zur Unternehmensperspektive: Hotspot in der Szene zwischen den Sitzmöbeln. */}
-      <Link to="/workflow" className="room__portal" aria-label="DPP-Workflow entdecken – Batterie-Beispieldemo">
+      <Link to="/workflow" className="room__portal" aria-label="DPP-Workflow entdecken – Batterie">
         <span className="room__portal-glow" aria-hidden="true" />
         <span className="room__portal-pill">
           <Icon name="pulse" size={18} />
