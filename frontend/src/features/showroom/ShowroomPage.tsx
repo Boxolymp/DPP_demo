@@ -2,7 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/DataValue';
 import { Icon } from '../../components/ui/Icon';
-import { PRODUCT_GROUPS, SHOWROOM_INFO, type ProductGroup } from '../../content/showroom';
+import { PRODUCT_GROUPS, type ProductGroup } from '../../content/showroom';
 import { productPath } from '../../lib/pages';
 import { Illustration } from './Illustrations';
 import { ShowroomDecor } from './Decor';
@@ -102,18 +102,6 @@ export function ShowroomPage() {
         <div className="shelves">
           {PRODUCT_GROUPS.map((g) => (
             <Shelf key={g.id} group={g} dimmed={!matches(g)} />
-          ))}
-        </div>
-
-        <div className="info-bar">
-          {SHOWROOM_INFO.map((i) => (
-            <div key={i.title} className="info-bar__item">
-              <span className="tile__icon"><Icon name={i.icon} /></span>
-              <div>
-                <strong>{i.title}</strong>
-                <p>{i.text}</p>
-              </div>
-            </div>
           ))}
         </div>
       </div>
