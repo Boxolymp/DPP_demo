@@ -950,3 +950,50 @@
 .wf-reg__issues small { color: var(--wf-muted); }
 .wf-reg__disclaimer { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; }
 .wf-reg__disclaimer svg { flex: none; margin-top: 2px; }
+
+/* --- Einführung beim ersten Durchlauf: Spalten öffnen in Leserichtung ---------
+   Das Raster steht von Anfang an (kein Layoutsprung); vorher zeigen Spalte 2 und 3
+   nur einen zurückhaltenden Rahmen. Einblenden nur über opacity/transform. */
+.wf-slot { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.wf-slot > .wf-panel { flex: 1 1 auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .wf-slot.is-shown { animation: wf-reveal .6s cubic-bezier(.2, .7, .2, 1) both; }
+}
+@keyframes wf-reveal { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+
+.wf-panel--intro {
+  background: rgba(255, 255, 255, .05);
+  border: 1.5px dashed rgba(196, 181, 253, .4);
+  box-shadow: none;
+  color: #d8cffc;
+}
+.wf-panel--intro .wf-panel__head { border-bottom-color: rgba(196, 181, 253, .2); }
+.wf-panel--intro .wf-panel__no { border-color: rgba(196, 181, 253, .6); color: #e4dcff; background: transparent; }
+.wf-intro {
+  flex: 1 1 auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px; text-align: center; color: #bfb3ef;
+}
+.wf-intro svg { opacity: .7; }
+.wf-intro p { max-width: 30ch; margin: 0; font-size: clamp(14px, 1.05cqw, 17px); line-height: 1.5; }
+
+/* Spaltennummer im Kopf (dauerhaft): Prozess ① → Agenten ② → Ergebnisse ③. */
+.wf-panel__no {
+  display: inline-grid; place-items: center; flex: none;
+  width: 1.6em; height: 1.6em; border-radius: 50%;
+  border: 1.5px solid #c9b8ff; background: #f3efff; color: #5b21b6;
+  font-size: clamp(11px, .8cqw, 13px); font-weight: 750; font-variant-numeric: tabular-nums;
+}
+
+/* Überspringen: sekundärer Button neben Pause, gleiche Höhe wie der zentrale Button. */
+.wf-skip {
+  display: inline-grid; place-items: center; flex: none;
+  width: 2.6em; height: 2.6em; padding: 0; border-radius: 10px;
+  font-size: clamp(14px, 1.05cqw, 17px);
+  border: 1.5px solid rgba(196, 181, 253, .55); background: rgba(255, 255, 255, .08); color: #fff;
+  cursor: pointer; transition: background-color .15s ease;
+}
+.wf-skip svg path { fill: currentColor; }
+.wf-skip:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
+.wf-skip:disabled { opacity: .4; cursor: default; }
+.wf-skip:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }

@@ -5,6 +5,7 @@ import {
   controlView,
   delayOf,
   initCockpit,
+  introProgress,
   stageDuration,
   stageView,
   type CockpitState,
@@ -58,6 +59,46 @@ describe('Zentraler Workflow-Button', () => {
     // Abschlussansicht der Stufe bleibt stehen.
     expect(state.run.selectedStep).toBe('01');
     expect(stageView(state, '01').mode).toBe('done');
+  });
+});
+
+describe('Einführung beim ersten Durchlauf', () => {
+  it('Agenten-Spalte erst mit Beginn des ersten To-dos, Ergebnisse erst nach dessen Abschluss', () => {
+    const idle = initCockpit();
+    expect(introProgress(idle)).toEqual({ agents: false, results: false });
+    const entering = click(idle); // Stufe gestartet, Agenten noch nicht aktiv
+    expect(introProgress(entering)).toEqual({ agents: false, results: false });
+    let s = tick(entering); // R01 läuft
+    expect(introProgress(s)).toEqual({ agents: true, results: false });
+    while (s.show.beat === 'todo' && s.show.todo === 0) s = tick(s); // bis R01 abgeschlossen
+    expect(introProgress(s)).toEqual({ agents: true, results: true });
+    expect(introProgress(play(entering).state)).toEqual({ agents: true, results: true });
+  });
+});
+
+describe('Demo überspringen', () => {
+  const skip = (s: CockpitState) => cockpitReducer(s, { type: 'skip' });
+  const scenarios: Scenario[] = ['happy', 'missingData', 'conflict'];
+
+  it.each(scenarios)('%s: alle Schritte sofort abgeschlossen, gleiches Ergebnis wie der moderierte Ablauf', (sc) => {
+    const skipped = skip(initCockpit(sc));
+    const played = fullRun(sc).s;
+    expect(skipped.show.phase).toBe('completed');
+    expect(controlView(skipped)).toMatchObject({ kind: 'done', disabled: true });
+    expect(delayOf(skipped)).toBeNull(); // kein Timer mehr
+    expect(skipped.run.status).toEqual(played.run.status);
+    expect(skipped.run.activeStep).toBe('published');
+    // Danach Schritt 01 mit vollständigen Ergebnissen; jeder Schritt ist durchlaufen.
+    expect(skipped.run.selectedStep).toBe('01');
+    expect(stageView(skipped, '01').mode).toBe('done');
+    expect(introProgress(skipped)).toEqual({ agents: true, results: true });
+  });
+
+  it('auch mitten im Ablauf und aus der Pause heraus; nach Abschluss wirkungslos', () => {
+    const paused = cockpitReducer(tick(tick(click(initCockpit()))), { type: 'togglePause' });
+    const skipped = skip(paused);
+    expect(skipped.show).toMatchObject({ phase: 'completed', paused: false });
+    expect(skip(skipped)).toBe(skipped);
   });
 });
 

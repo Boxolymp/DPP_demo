@@ -7,6 +7,7 @@ import type { StageView } from './presentation';
 import { TaskList } from './TaskList';
 import { usedSources, workingAgent } from './tasks';
 import type { StageId, WorkflowDemoState } from './types';
+import { PanelNo } from './IntroSlot';
 
 /**
  * Mittelpanel. Wird je Run und Stage neu gemountet (key im Cockpit). Der
@@ -29,6 +30,7 @@ export function DetailPanel({ stage, run, view }: { stage: StageId; run: Workflo
   return (
     <section className="wf-panel wf-panel--detail" aria-label={d.title}>
       <header className="wf-panel__head">
+        <PanelNo no={2} />
         <span className={`wf-panel__dot wf-panel__dot--${d.headTone}`} aria-hidden="true" />
         <h2>{d.title}</h2>
         <span className="wf-panel__context">arbeitet im Auftrag des DPP-Prozesses</span>

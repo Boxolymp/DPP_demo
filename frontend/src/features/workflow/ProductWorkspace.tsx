@@ -8,6 +8,7 @@ import { PublishedTab } from './PublishedWorkspace';
 import { isPublished, MODE_LABEL, publishingRows } from './publishing';
 import { RegulatoryResult } from './RegulatoryResult';
 import type { PublishingMode, StageId, StepWorkspace, WorkflowDemoState } from './types';
+import { PanelNo } from './IntroSlot';
 
 /** Schritt 07 leitet Status und Kopfzeile aus dem Run ab (nie vorab "registriert"). */
 function stepView(stage: StageId, state: WorkflowDemoState): Pick<StepWorkspace, 'rows' | 'headline'> {
@@ -55,6 +56,7 @@ export function ProductWorkspace({
   return (
     <section className="wf-panel wf-panel--workspace" aria-label={ws.title}>
       <header className="wf-panel__head">
+        <PanelNo no={3} />
         <span className="wf-panel__hicon"><Icon name={stage === '01' ? 'scale' : stage === '02' ? 'database' : 'box'} size={18} /></span>
         <h2>{ws.title}</h2>
         <span className="wf-panel__context">{run.product.name}</span>

@@ -47,6 +47,7 @@ export type CockpitAction =
   | { type: 'control' }
   | { type: 'tick'; runId: string; seq: number }
   | { type: 'togglePause' }
+  | { type: 'skip' }
   | { type: 'reset'; scenario?: Scenario }
   | { type: 'select'; stage: StageId }
   | { type: 'setMode'; mode: PublishingMode };
@@ -151,6 +152,21 @@ function tick(s: CockpitState): CockpitState {
   }
 }
 
+/**
+ * Überspringt die moderierte Demo: spielt alle verbleibenden Stufen des Szenarios ohne
+ * Wartezeit durch (gleiche fachliche Logik und Reihenfolge wie im Ablauf) und zeigt danach
+ * Schritt 01, damit sich Ablauf und Ergebnisse Schritt für Schritt durchklicken lassen.
+ */
+function skip(s: CockpitState): CockpitState {
+  let cur: CockpitState = { ...s, show: { ...s.show, paused: false } };
+  for (let guard = 0; guard < 5000 && cur.show.phase !== 'completed'; guard++) {
+    const next = cur.show.phase === 'running' ? tick(cur) : start(cur);
+    if (next === cur) break;
+    cur = next;
+  }
+  return { ...cur, run: { ...cur.run, selectedStep: '01' } };
+}
+
 export function cockpitReducer(s: CockpitState, action: CockpitAction): CockpitState {
   switch (action.type) {
     case 'control':
@@ -158,6 +174,8 @@ export function cockpitReducer(s: CockpitState, action: CockpitAction): CockpitS
     case 'tick':
       if (s.show.phase !== 'running' || s.show.paused || action.runId !== s.run.runId || action.seq !== s.show.seq) return s;
       return tick(s);
+    case 'skip':
+      return s.show.phase === 'completed' ? s : skip(s);
     case 'togglePause':
       // Nur eine laufende Stufe lässt sich anhalten; die Position (To-do, Befund) bleibt erhalten.
       if (s.show.phase !== 'running') return s;
@@ -218,6 +236,20 @@ export function stageView(s: CockpitState, stage: StageId): StageView {
   if (!stageReached(run, stage)) return { ...base, mode: 'preview', states: all('open') };
   if (stage === run.activeStep && stage !== 'published') return { ...base, mode: 'ready', states: all('open') };
   return { ...base, mode: 'done', states: all('done') };
+}
+
+/**
+ * Einführung beim ersten Durchlauf: Die Agenten-Spalte öffnet, sobald das erste To-do
+ * tatsächlich beginnt; die Ergebnis-Spalte, sobald das erste To-do abgeschlossen ist und
+ * damit der erste Ergebnisblock vorliegt. Danach bleibt beides offen (Latch im Cockpit).
+ */
+export function introProgress({ show }: CockpitState): { agents: boolean; results: boolean } {
+  if (show.phase === 'idle') return { agents: false, results: false };
+  if (show.phase !== 'running') return { agents: true, results: true };
+  return {
+    agents: show.beat !== 'enter',
+    results: show.todo > 0 || show.beat === 'gap' || show.beat === 'exit',
+  };
 }
 
 export interface ControlView {

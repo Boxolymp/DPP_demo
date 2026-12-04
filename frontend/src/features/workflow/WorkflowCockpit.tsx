@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui/Icon';
 import { DetailPanel } from './DetailPanel';
-import { controlView, stageView } from './presentation';
+import { IntroSlot } from './IntroSlot';
+import { controlView, introProgress, stageView } from './presentation';
 import { ProductWorkspace } from './ProductWorkspace';
 import { WorkflowGraph } from './WorkflowGraph';
 import { useWorkflow } from './useWorkflow';
-import type { Scenario } from './types';
+import type { Scenario, StageId } from './types';
 
 const SCENARIOS: { id: Scenario; label: string }[] = [
   { id: 'happy', label: 'Happy Path' },
@@ -15,12 +16,28 @@ const SCENARIOS: { id: Scenario; label: string }[] = [
 ];
 
 export function WorkflowCockpit() {
-  const { state, control, togglePause, select, setMode, reset } = useWorkflow('happy');
+  const { state, control, togglePause, skip, select, setMode, reset } = useWorkflow('happy');
   const { run, show } = state;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const ctl = controlView(state);
   const view = stageView(state, run.selectedStep);
   const runningStage = show.phase === 'running' ? show.stage : null;
+
+  // Einführung nur beim ersten Durchlauf je Seitenbesuch: Agenten- und Ergebnis-Spalte öffnen
+  // erst, wenn dort tatsächlich etwas passiert, und bleiben danach offen (auch nach Reset/Szenario).
+  const [intro, setIntro] = useState({ agents: false, results: false });
+  const progress = introProgress(state);
+  if ((progress.agents && !intro.agents) || (progress.results && !intro.results)) {
+    setIntro({ agents: intro.agents || progress.agents, results: intro.results || progress.results });
+  }
+  // Wer vorab einen Schritt anklickt, will ihn sehen: dann sofort alles öffnen (kein toter Klick).
+  const selectStep = useCallback(
+    (stage: StageId) => {
+      setIntro({ agents: true, results: true });
+      select(stage);
+    },
+    [select],
+  );
 
   // Fokus beim Eintritt auf die Cockpit-Überschrift (Spec §2.1).
   useEffect(() => {
@@ -75,13 +92,40 @@ export function WorkflowCockpit() {
           >
             <Icon name={show.paused ? 'playSolid' : 'pause'} size={18} />
           </button>
+          {/* Überspringen: alle Schritte sofort abschließen, danach Ergebnisse je Schritt im Graphen anklicken. */}
+          <button
+            type="button"
+            className="wf-skip"
+            onClick={skip}
+            disabled={show.phase === 'completed'}
+            aria-label="Demo überspringen"
+            title="Demo überspringen – alle Schritte sofort abschließen und Ergebnisse je Schritt anzeigen"
+          >
+            <Icon name="skip" size={18} />
+          </button>
         </div>
       </div>
 
       <div className="wf-grid">
-        <WorkflowGraph state={run} runningStage={runningStage} onSelect={select} />
-        <DetailPanel key={`${run.runId}-${run.selectedStep}`} stage={run.selectedStep} run={run} view={view} />
-        <ProductWorkspace stage={run.selectedStep} run={run} view={view} onMode={setMode} />
+        <WorkflowGraph state={run} runningStage={runningStage} onSelect={selectStep} />
+        <div className={`wf-slot${intro.agents ? ' is-shown' : ''}`}>
+          {intro.agents ? (
+            <DetailPanel key={`${run.runId}-${run.selectedStep}`} stage={run.selectedStep} run={run} view={view} />
+          ) : (
+            <IntroSlot no={2} icon="robot" title="Agenten bei der Arbeit">
+              Hier arbeiten die Agenten Schritt für Schritt, sobald die Demo startet – Start über „Demo starten“ oben rechts.
+            </IntroSlot>
+          )}
+        </div>
+        <div className={`wf-slot${intro.results ? ' is-shown' : ''}`}>
+          {intro.results ? (
+            <ProductWorkspace stage={run.selectedStep} run={run} view={view} onMode={setMode} />
+          ) : (
+            <IntroSlot no={3} icon="clipboard" title="Ergebnisse">
+              Hier erscheinen die Ergebnisse, sobald die ersten vorliegen.
+            </IntroSlot>
+          )}
+        </div>
       </div>
     </div>
   );

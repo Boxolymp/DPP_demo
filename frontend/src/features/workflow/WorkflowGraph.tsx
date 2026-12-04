@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Icon, type IconName } from '../../components/ui/Icon';
 import { flowState, STEP_BY_ID, type StepMeta } from './graph';
 import type { StageId, StepStatus, WorkflowDemoState } from './types';
+import { PanelNo } from './IntroSlot';
 
 /**
  * Fenster 1 – unveränderlicher Workflow (Spec §4), Geometrie nach
@@ -218,7 +219,7 @@ export function WorkflowGraph({
   return (
     <section className="wf-panel wf-panel--graph" aria-label="DPP-Workflowmanagement">
       <header className="wf-panel__head">
-        <span className="wf-panel__dot" aria-hidden="true" />
+        <PanelNo no={1} />
         <h2>DPP – Workflowmanagement</h2>
       </header>
       <div className="wf-graph">

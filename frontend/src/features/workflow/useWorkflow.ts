@@ -34,9 +34,10 @@ export function useWorkflow(scenario: Scenario = 'happy') {
 
   const control = useCallback(() => dispatch({ type: 'control' }), []);
   const togglePause = useCallback(() => dispatch({ type: 'togglePause' }), []);
+  const skip = useCallback(() => dispatch({ type: 'skip' }), []);
   const select = useCallback((stage: StageId) => dispatch({ type: 'select', stage }), []);
   const setMode = useCallback((mode: PublishingMode) => dispatch({ type: 'setMode', mode }), []);
   const reset = useCallback((next?: Scenario) => dispatch({ type: 'reset', scenario: next }), []);
 
-  return { state, control, togglePause, select, setMode, reset };
+  return { state, control, togglePause, skip, select, setMode, reset };
 }
