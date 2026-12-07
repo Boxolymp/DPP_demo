@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor } from './fixtures';
 import type { StageView } from './presentation';
 import { ACCESS, CHANNELS, channelText, MODE_LABEL } from './publishing';
 import { Amp, doneChecker, Findings, KV, Lead, Question, ResultColumn, Verdict } from './ResultColumn';
@@ -70,7 +70,7 @@ export function ShareResult({
   modeOpen: boolean;
   onMode: (m: PublishingMode) => void;
 }) {
-  const tasks = STEP_DETAIL['07'].tasks;
+  const tasks = detailFor(run, '07').tasks;
   const done = doneChecker(tasks, view);
   const views = shareViewsFor(run);
   const p = run.publishing;

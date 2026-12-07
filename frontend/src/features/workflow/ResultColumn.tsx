@@ -15,6 +15,12 @@ import type { AgentTask, CockpitTone, Highlight, Light } from './types';
 /** Id der Blocküberschrift (Frage), damit „Details“ für Screenreader die Frage mitnennt. */
 const BlockTitle = createContext<string | undefined>(undefined);
 
+/**
+ * Feste Zeile über den Ergebnissen für die Aufgabe des Menschen („Ihre Aufgabe“); bleibt beim
+ * Scrollen der Ergebnisse sichtbar. Gesetzt vom Arbeitsplatz, sonst leer.
+ */
+export const TaskSlot = createContext<ReactNode>(null);
+
 export function Chip({ tone = 'neutral', children }: { tone?: CockpitTone; children: ReactNode }) {
   return <span className={`wf-chip wf-chip--${tone}`}>{children}</span>;
 }
@@ -199,6 +205,7 @@ export function ResultColumn({
   highlights?: readonly Highlight[];
 }) {
   const uid = useId();
+  const task = useContext(TaskSlot);
   const released = blocks.filter((b) => b.dependsOnTodoIds.some(done));
   const bodyRef = useRef<HTMLDivElement>(null);
   const lastId = released[released.length - 1]?.id;
@@ -215,6 +222,7 @@ export function ResultColumn({
 
   return (
     <div className="wf-ws wf-reg">
+      {task}
       <div className="wf-ws__body" ref={bodyRef}>
         {view.mode === 'done' && highlights && highlights.length > 0 && <Highlights items={highlights} />}
         {intro}

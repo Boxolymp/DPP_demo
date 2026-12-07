@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor, STEP_DETAIL } from './fixtures';
 import {
   cockpitReducer,
   controlView,
   delayOf,
   initCockpit,
   introProgress,
+  openTask,
   stageView,
+  todoDetails,
   type CockpitState,
 } from './presentation';
 import { TIMING } from './timing';
-import type { Scenario, StageId } from './types';
+import type { Scenario, StageId, UserTaskId } from './types';
+import { OWN_TEMPLATES } from './templates';
+import { defaultInput, templateFit, templateSetup } from './userTasks';
 
 const click = (s: CockpitState) => cockpitReducer(s, { type: 'control' });
 const tick = (s: CockpitState) => cockpitReducer(s, { type: 'tick', runId: s.run.runId, seq: s.show.seq });
@@ -77,7 +81,7 @@ describe('Einführung beim ersten Durchlauf', () => {
 
 describe('Demo überspringen', () => {
   const skip = (s: CockpitState) => cockpitReducer(s, { type: 'skip' });
-  const scenarios: Scenario[] = ['happy', 'missingData', 'conflict'];
+  const scenarios: Scenario[] = ['happy', 'conflict', 'newPassport'];
 
   it.each(scenarios)('%s: alle Schritte sofort abgeschlossen, gleiches Ergebnis wie der moderierte Ablauf', (sc) => {
     const skipped = skip(initCockpit(sc));
@@ -180,15 +184,27 @@ describe('Sequenzielle Abarbeitung', () => {
   });
 });
 
+/** Bestätigt die offene Aufgabe des Menschen mit den Vorgaben. */
+const confirmOpen = (s: CockpitState) => {
+  const task = openTask(s)!.userTask;
+  return cockpitReducer(s, { type: 'confirm', task, input: defaultInput(task, s.run) });
+};
+
 function fullRun(scenario: Scenario) {
   let s = initCockpit(scenario);
   const stages: StageId[] = [];
-  for (let guard = 0; guard < 20 && s.show.phase !== 'completed'; guard++) {
+  const tasks: UserTaskId[] = [];
+  for (let guard = 0; guard < 40 && s.show.phase !== 'completed'; guard++) {
+    if (s.show.phase === 'awaiting_input') {
+      tasks.push(openTask(s)!.userTask);
+      s = play(confirmOpen(s)).state;
+      continue;
+    }
     s = click(s);
     stages.push(s.show.stage as StageId);
     s = play(s).state;
   }
-  return { s, stages };
+  return { s, stages, tasks };
 }
 
 describe('Vollständiger Ablauf bis zur finalen DPP-Ansicht', () => {
@@ -202,8 +218,12 @@ describe('Vollständiger Ablauf bis zur finalen DPP-Ansicht', () => {
     expect(stageView(s, 'published').mode).toBe('done');
   });
 
-  it('Fehlende Daten: Ausnahmezweig 03 und erneuter Durchlauf von 02', () => {
-    expect(fullRun('missingData').stages).toEqual(['01', '02', '03', '02', '04', '06', '07']);
+  it('Neuen Produktpass anlegen: Schritt 00 (Template, Produkt), Nachforderung 03, erneuter Durchlauf von 02, neun Aufgaben', () => {
+    const { s, stages, tasks } = fullRun('newPassport');
+    expect(stages).toEqual(['start', '01', '02', '03', '02', '04', '06', '07']);
+    expect(tasks).toEqual(['template', 'product', 'classify', 'complete', 'send', 'accept', 'release', 'review', 'publish']);
+    expect(s.run.activeStep).toBe('published');
+    expect(s.run.input.confirmed).toEqual(tasks);
   });
 
   it('Fachlicher Konflikt: Ausnahmezweig 05 und erneute Prüfung 04', () => {
@@ -232,5 +252,91 @@ describe('Ansichtsmodi', () => {
     expect(made.run.publishing.mode).toBe('make');
     const running = click(made);
     expect(cockpitReducer(running, { type: 'setMode', mode: 'buy' })).toBe(running);
+  });
+});
+
+describe('Aufgaben des Menschen (Neuen Produktpass anlegen)', () => {
+  /** Startet Schritt 00 und spielt bis zur ersten Aufgabe. */
+  const atFirstTask = () => play(click(initCockpit('newPassport'))).state;
+
+  /** Spielt mit Vorgaben bis zur offenen Aufgabe `task`. */
+  function until(task: UserTaskId, s = initCockpit('newPassport')) {
+    for (let guard = 0; guard < 40 && !(s.show.phase === 'awaiting_input' && openTask(s)?.userTask === task); guard++) {
+      s = s.show.phase === 'awaiting_input' ? play(confirmOpen(s)).state : play(click(s)).state;
+    }
+    return s;
+  }
+
+  it('Startknopf heißt „Produktpass anlegen“', () => {
+    expect(controlView(initCockpit('newPassport'))).toMatchObject({ label: 'Produktpass anlegen', kind: 'start' });
+  });
+
+  it('Schritt 00 ist eine eigene Stufe und hält zuerst bei der Wahl der Ausgangsbasis', () => {
+    const s = atFirstTask();
+    expect(s.show.stage).toBe('start');
+    expect(s.run.activeStep).toBe('start');
+    expect(openTask(s)?.userTask).toBe('template');
+  });
+
+  it('der Ablauf hält ohne Timer an der Aufgabe; Klick, Takt und falsche Aufgabe ändern nichts', () => {
+    const s = atFirstTask();
+    expect(s.show.phase).toBe('awaiting_input');
+    expect(delayOf(s)).toBeNull();
+    expect(controlView(s)).toMatchObject({ kind: 'input', disabled: true, label: 'Wartet auf Ihre Eingabe' });
+    expect(click(s)).toBe(s);
+    expect(tick(s)).toBe(s);
+    expect(cockpitReducer(s, { type: 'confirm', task: 'publish' })).toBe(s);
+    expect(cockpitReducer(s, { type: 'togglePause' })).toBe(s);
+  });
+
+  it('die Mitte zeigt erledigte Agenten-To-dos und die wartende Aufgabe; die Ansicht springt zu ihr', () => {
+    const viewing = cockpitReducer(click(initCockpit('newPassport')), { type: 'select', stage: '01' });
+    const s = play(viewing).state;
+    expect(s.run.selectedStep).toBe('start');
+    const v = stageView(s, 'start');
+    const tasks = detailFor(s.run, 'start').tasks;
+    const idx = tasks.findIndex((t) => t.userTask === 'template');
+    expect(v.mode).toBe('live');
+    expect(v.states[idx]).toBe('input');
+    expect(v.states.filter((x) => x === 'done')).toHaveLength(idx);
+  });
+
+  it('nach Ausgangsbasis und Produkt schließt Schritt 00 ab und wartet auf „Nächster Schritt“', () => {
+    let s = play(confirmOpen(atFirstTask())).state;
+    expect(openTask(s)?.userTask).toBe('product');
+    s = play(confirmOpen(s)).state;
+    expect(s.show.phase).toBe('awaiting_next');
+    expect(s.run.activeStep).toBe('01');
+    expect(s.run.input.confirmed).toEqual(['template', 'product']);
+    expect(s.run.input.setup).toMatchObject({ templateId: 'tpl-ev-x200', productId: 'BAT-00300' });
+    expect(openTask(play(click(s)).state)?.userTask).toBe('classify');
+  });
+
+  it('Befunde der Agenten in Schritt 00 zeigen das gewählte Produkt', () => {
+    const s = play(confirmOpen(play(confirmOpen(atFirstTask())).state)).state;
+    const p03 = detailFor(s.run, 'start').tasks.find((t) => t.id === 'P03')!;
+    expect(todoDetails(p03, s.run)?.summary).toBe('Battery X-300 übernommen');
+  });
+
+  it('passt das Template nicht zur Einstufung, verlangt die Prüfung ein passendes; „Überspringen“ übernimmt es', () => {
+    const industrial = OWN_TEMPLATES.find((t) => t.category === 'industrial')!;
+    let s = cockpitReducer(atFirstTask(), { type: 'confirm', task: 'template', input: { setup: templateSetup(industrial) } });
+    s = until('classify', play(s).state);
+    expect(templateFit(s.run)).toMatchObject({ fits: false, category: 'ev' });
+    s = play(confirmOpen(s)).state;
+    expect(templateFit(s.run).fits).toBe(true);
+    expect(s.run.input.setup?.templateId).toBe('tpl-ev-x200');
+  });
+
+  it('Eingaben gehen in den Datensatz ein und sind als Befund der Aufgabe sichtbar', () => {
+    let s = until('complete');
+    s = cockpitReducer(s, { type: 'confirm', task: 'complete', input: { manual: { 'battery.safetyInstructions': 'DOC-SI-77' } } });
+    const task = detailFor(s.run, '02').tasks.find((t) => t.userTask === 'complete')!;
+    expect(todoDetails(task, s.run)?.findings[0].value).toBe('DOC-SI-77');
+  });
+
+  it('Bereitstellungsoption ist gesperrt, solange die Freigabe der Veröffentlichung aussteht', () => {
+    const s = until('publish');
+    expect(cockpitReducer(s, { type: 'setMode', mode: 'make' })).toBe(s);
   });
 });

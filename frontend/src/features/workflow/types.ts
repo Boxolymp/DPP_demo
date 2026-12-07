@@ -5,7 +5,35 @@ export type StepId = '01' | '02' | '03' | '04' | '05' | '06' | '07';
 export type StageId = StepId | 'start' | 'published';
 
 export type StepStatus = 'pending' | 'active' | 'waiting' | 'completed' | 'notRequired' | 'failed';
-export type Scenario = 'happy' | 'missingData' | 'conflict';
+export type Scenario = 'happy' | 'conflict' | 'newPassport';
+/**
+ * Aufgaben, die im Szenario „Neuen Produktpass anlegen“ der Mensch erledigt (prüfen, ergänzen,
+ * senden, freigeben). Die Agenten bereiten vor; weiter geht es erst nach der Bestätigung.
+ */
+export type UserTaskId = 'template' | 'product' | 'classify' | 'complete' | 'send' | 'accept' | 'release' | 'review' | 'publish';
+
+/**
+ * Ausgangsbasis des neuen Passes (Schritt 00): Template aus dem Katalog oder importierter
+ * Datensatz, dazu das Produkt aus dem PDM. Kategorie als Schlüssel der Batteriekategorie.
+ */
+export interface PassSetup {
+  source: 'template' | 'import';
+  /** Katalog-ID; bei einem Import "import". */
+  templateId: string;
+  templateName: string;
+  templateCategory?: string;
+  /** Importierte Datei (nur Name und Struktur, keine Werte). */
+  importFile?: string;
+  importSummary?: string;
+  productId?: string;
+}
+
+/** Eingaben beim Bestätigen einer Aufgabe. */
+export interface TaskInput {
+  /** Manuell erfasste Werte je Zielattribut (z. B. "battery.safetyInstructions"). */
+  manual?: Record<string, string>;
+  setup?: Partial<PassSetup>;
+}
 export type PublishingMode = 'buy' | 'make';
 export type ChannelStatus = 'pending' | 'running' | 'success' | 'failed' | 'notConfigured';
 
@@ -58,6 +86,14 @@ export interface WorkflowDemoState {
     verification: ChannelStatus;
   };
   events: WorkflowEvent[];
+  /** Eingaben des Menschen (nur im Szenario „Neuen Produktpass anlegen“ genutzt). */
+  input: {
+    confirmed: UserTaskId[];
+    /** Manuell erfasste Werte je Zielattribut (z. B. "battery.safetyInstructions"). */
+    manual: Record<string, string>;
+    /** Gewählte Ausgangsbasis (Template/Import und Produkt). */
+    setup?: PassSetup;
+  };
   simulated: boolean;
 }
 
@@ -87,6 +123,8 @@ export interface AgentTask {
   sources?: string[];
   tag?: string;
   tagTone?: CockpitTone;
+  /** Aufgabe des Menschen: Der Ablauf hält hier an, bis sie bestätigt ist. */
+  userTask?: UserTaskId;
 }
 
 /** Einzelbefund in der Inline-Detailansicht eines To-dos. */

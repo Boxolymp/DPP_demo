@@ -1,5 +1,5 @@
 import { Icon } from '../../components/ui/Icon';
-import { DEMO_PRODUCT, STEP_WORKSPACE } from './fixtures';
+import { productFor, STEP_WORKSPACE } from './fixtures';
 import { EventLog, Rows } from './parts';
 import { isLocalOnly, passportUrl, publicRoot } from './passport';
 import { ACCESS, CHANNELS, channelText, channelTone, isPublished, publishingRows } from './publishing';
@@ -56,7 +56,7 @@ function PassportCard({ state }: { state: WorkflowDemoState }) {
     <section className="wf-passport" aria-label={`Digitaler Produktpass – ${state.product.name}`}>
       <h3>Digitaler Produktpass – {state.product.name}</h3>
       <div className="wf-passport__main">
-        <img className="wf-passport__img" src={DEMO_PRODUCT.image} alt="" width="160" height="110" loading="lazy" />
+        <img className="wf-passport__img" src={productFor(state.scenario).image} alt="" width="160" height="110" loading="lazy" />
         <dl className="wf-kv">
           <div><dt>Produkt-ID:</dt><dd>{state.product.id}</dd></div>
           <div><dt>Produktgruppe:</dt><dd>{state.product.group}</dd></div>

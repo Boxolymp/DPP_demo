@@ -73,18 +73,19 @@ export function progressPercent(steps: readonly ProgressStep[]): number {
  * Sichtbarer Status einer Zeile. "In Bearbeitung" nur, solange tatsächlich gearbeitet wird;
  * in der Pause bzw. beim Warten auf den nächsten Klick (z. B. vor einem Ausnahmezweig) nicht.
  */
-export function stepStateText(step: ProgressStep, paused: boolean): string {
+export function stepStateText(step: ProgressStep, paused: boolean, awaitingInput = false): string {
   if (step.status === 'completed') return 'abgeschlossen';
   if (step.status === 'pending') return 'ausstehend';
   if (!step.running) return 'Wartet auf Fortsetzung';
+  if (awaitingInput) return 'Wartet auf Ihre Eingabe';
   return paused ? 'Pausiert' : 'In Bearbeitung';
 }
 
 /** Kurze Ansage des aktuellen Fortschritts für die höfliche Live-Region (ändert sich nur bei Statuswechseln). */
-export function progressAnnouncement(steps: readonly ProgressStep[], published: boolean, paused: boolean): string {
+export function progressAnnouncement(steps: readonly ProgressStep[], published: boolean, paused: boolean, awaitingInput = false): string {
   if (published) return 'Produktpass veröffentlicht.';
   const open = steps.find((s) => s.status === 'active');
-  if (open) return `Kapitel ${open.no} ${open.title}: ${stepStateText(open, paused)}.`;
+  if (open) return `Kapitel ${open.no} ${open.title}: ${stepStateText(open, paused, awaitingInput)}.`;
   const done = steps.filter((s) => s.status === 'completed');
   const last = done[done.length - 1];
   return last ? `Kapitel ${last.no} ${last.title} abgeschlossen – ${done.length} von ${steps.length}.` : '';

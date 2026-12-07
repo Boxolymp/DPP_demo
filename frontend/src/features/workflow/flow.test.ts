@@ -41,11 +41,11 @@ describe('Fortschrittsnavigation – progressive Hauptschritte', () => {
     expect(percents).toEqual([0, 20, 40, 60, 80, 100]);
   });
 
-  it('fehlende Daten: Hauptschritt 02 bleibt offen bis nach Nachforderung und erneutem Durchlauf', () => {
-    expect(statuses(runTo('missingData', 3))[1]).toBe('active'); // 03 bereit
-    expect(statuses(runTo('missingData', 3), '03')[1]).toBe('active'); // 03 läuft – keine eigene Zeile
-    expect(statuses(runTo('missingData', 4))[1]).toBe('active'); // zurück zu 02
-    expect(statuses(runTo('missingData', 5))).toEqual(['completed', 'completed', 'pending', 'pending', 'pending']);
+  it('Nachforderung (X-300): Hauptschritt 02 bleibt offen bis nach Nachforderung und erneutem Durchlauf', () => {
+    expect(statuses(runTo('newPassport', 3))[1]).toBe('active'); // 03 bereit
+    expect(statuses(runTo('newPassport', 3), '03')[1]).toBe('active'); // 03 läuft – keine eigene Zeile
+    expect(statuses(runTo('newPassport', 4))[1]).toBe('active'); // zurück zu 02
+    expect(statuses(runTo('newPassport', 5))).toEqual(['completed', 'completed', 'pending', 'pending', 'pending']);
   });
 
   it('Konflikt: Hauptschritt 03 bleibt offen bis zur dokumentierten Entscheidung und erneuten Prüfung', () => {
@@ -55,12 +55,13 @@ describe('Fortschrittsnavigation – progressive Hauptschritte', () => {
   });
 
   it('Status- und Ansagetext: "In Bearbeitung" nur, solange tatsächlich gearbeitet wird', () => {
-    const ready = runTo('missingData', 3);
+    const ready = runTo('newPassport', 3);
     const [, waiting] = progressSteps(ready, null);
     expect(stepStateText(waiting, false)).toBe('Wartet auf Fortsetzung');
     const [, running] = progressSteps(ready, '03');
     expect(stepStateText(running, false)).toBe('In Bearbeitung');
     expect(stepStateText(running, true)).toBe('Pausiert');
+    expect(stepStateText(running, false, true)).toBe('Wartet auf Ihre Eingabe');
     expect(stageOf(running, '03')).toBe('03'); // Klick zeigt die laufende Ausnahmestufe
     expect(stageOf(waiting, null)).toBe('02');
     expect(progressAnnouncement(progressSteps(initWorkflow('happy'), null), false, false)).toBe('');

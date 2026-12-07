@@ -22,8 +22,14 @@ describe('workflowReducer – Initialisierung', () => {
   });
 
   it('setzt offene Lücken bzw. Konflikte je Szenario', () => {
-    expect(initWorkflow('missingData').openGaps).toBe(2);
+    expect(initWorkflow('newPassport').openGaps).toBe(2);
     expect(initWorkflow('conflict').openConflicts).toBe(1);
+  });
+
+  it('„Neuen Produktpass anlegen“ arbeitet mit dem Folgeprodukt Battery X-300', () => {
+    const s = initWorkflow('newPassport');
+    expect(s.product).toMatchObject({ id: 'BAT-00300', name: 'Battery X-300', revision: 'Rev. 01' });
+    expect(s.input).toEqual({ confirmed: [], manual: {} });
   });
 });
 
@@ -59,8 +65,8 @@ describe('workflowReducer – Happy Path', () => {
 });
 
 describe('workflowReducer – Ausnahmezweige', () => {
-  it('fehlende Daten führen über 03 zurück zur Vollständigkeitsprüfung', () => {
-    let s = initWorkflow('missingData');
+  it('Lieferantenlücken der X-300 führen über 03 zurück zur Vollständigkeitsprüfung', () => {
+    let s = initWorkflow('newPassport');
     s = run(s, advance, advance); // -> 01 -> 02
     s = run(s, advance); // 02 Gateway: unvollständig -> 03
     expect(s.activeStep).toBe('03');
@@ -84,6 +90,45 @@ describe('workflowReducer – Ausnahmezweige', () => {
     s = run(s, advance); // 04 -> 06
     expect(s.activeStep).toBe('06');
     expect(s.status['05']).toBe('completed');
+  });
+});
+
+describe('workflowReducer – Aufgaben des Menschen', () => {
+  it('Bestätigung speichert Aufgabe und Eingabe, protokolliert sie und ändert den Fortschritt nicht', () => {
+    const s = run(initWorkflow('newPassport'), advance, advance);
+    const done = run(s, { type: 'confirm', task: 'complete', input: { manual: { 'battery.safetyInstructions': 'SI-1' } } });
+    expect(done.input).toEqual({ confirmed: ['complete'], manual: { 'battery.safetyInstructions': 'SI-1' } });
+    expect(done.events[done.events.length - 1]).toMatchObject({ step: '02', message: 'Angaben ergänzt, Nachforderung gestartet' });
+    expect(done.status).toEqual(s.status);
+    expect(done.activeStep).toBe(s.activeStep);
+  });
+
+  it('Ausgangsbasis und Produkt werden übernommen und protokolliert', () => {
+    const tpl = { source: 'template' as const, templateId: 'tpl-ev-x200', templateName: 'Batteriepass Elektrofahrzeugbatterie (Feb 2027)', templateCategory: 'ev' };
+    let s = run(initWorkflow('newPassport'), { type: 'confirm', task: 'template', input: { setup: tpl } });
+    expect(s.input.setup).toEqual(tpl);
+    expect(s.events[s.events.length - 1]).toMatchObject({ step: 'start', message: 'Template gewählt' });
+    s = run(s, { type: 'confirm', task: 'product', input: { setup: { productId: 'BAT-00300' } } });
+    expect(s.input.setup).toEqual({ ...tpl, productId: 'BAT-00300' });
+    expect(s.events[s.events.length - 1].detail).toContain('Battery X-300 · Rev. 01');
+    s = run(s, advance);
+    expect(s.events[s.events.length - 1]).toMatchObject({ step: '01', message: 'Produktpass-Anlage gestartet' });
+    expect(s.events[s.events.length - 1].detail).toContain(tpl.templateName);
+  });
+
+  it('ein beim Prüfen angepasstes Template wird als Anpassung protokolliert', () => {
+    const ind = { source: 'template' as const, templateId: 'd8888862-1338-42fe-9443-c59cbf9c591d', templateName: 'Industrie', templateCategory: 'industrial' };
+    let s = run(initWorkflow('newPassport'), { type: 'confirm', task: 'template', input: { setup: ind } });
+    s = run(s, { type: 'confirm', task: 'classify', input: { setup: { templateId: 'tpl-ev-x200', templateName: 'EV', templateCategory: 'ev' } } });
+    expect(s.input.setup).toMatchObject({ templateId: 'tpl-ev-x200', templateCategory: 'ev' });
+    expect(s.events[s.events.length - 1].message).toBe('Einstufung bestätigt, Template angepasst');
+  });
+
+  it('doppelte Bestätigung und Bestätigung in anderen Szenarien bleiben wirkungslos', () => {
+    const s = run(initWorkflow('newPassport'), { type: 'confirm', task: 'classify' });
+    expect(run(s, { type: 'confirm', task: 'classify' })).toBe(s);
+    const happy = initWorkflow('happy');
+    expect(run(happy, { type: 'confirm', task: 'classify' })).toBe(happy);
   });
 });
 

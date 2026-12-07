@@ -1,5 +1,6 @@
-import { DEMO_PRODUCT } from '../fixtures';
-import { REG_ASSESSMENT, REG_INPUT } from '../regulatory/mock';
+import { DEMO_PRODUCT, NEW_PRODUCT } from '../fixtures';
+import { REG_ASSESSMENT, REG_ASSESSMENT_NEW, REG_INPUT } from '../regulatory/mock';
+import type { Assessment } from '../regulatory/model';
 import type { WorkflowDemoState } from '../types';
 import {
   consolidate,
@@ -25,6 +26,10 @@ import { integrationViews } from './view';
  * sie sind bewusst synthetische Platzhalter (z. B. HSG-0001). Lieferant S-14 (Zellen)
  * und S-07 (Gehäuse) stammen aus den Stufen 03/05, der Massenkonflikt 40/42 kg
  * aus Stufe 05.
+ *
+ * Folgeprodukt Battery X-300 (Szenario „Neuen Produktpass anlegen“): dieselben Quellen,
+ * Datenanforderungen und Mappings (DPP-Readiness), eigene Rohdaten. Neuer Zelllieferant S-21
+ * liefert erst auf Nachforderung (Stufe 03); Sicherheitshinweise erfasst der Mensch manuell.
  */
 
 const PLANT_ID = 'PLANT-01';
@@ -46,6 +51,7 @@ const STAMP: Record<SourceId, string> = {
   scm: '2026-11-30',
   excel: '2026-11-15',
   lca: '2026-10-02',
+  manual: '2026-12-07',
 };
 
 type Granularity = DataRequirement['granularity'];
@@ -137,19 +143,32 @@ const rec = (sourceId: SourceId, objectId: string, field: string, value: string 
   revision,
 });
 
-const REV = DEMO_PRODUCT.revision;
 const company = REG_INPUT.company.name;
+
+/** Produktspezifische Eingaben; Quellen, Anforderungen und Mappings bleiben gleich (Readiness). */
+interface ProductSetup {
+  product: { id: string; revision: string };
+  assessment: Assessment;
+  records: RawRecord[];
+  idMappings: IdMapping[];
+  pcfInputs: IntegrationInput['pcf']['inputs'];
+}
+
+/* --- Battery X-200 ------------------------------------------------------- */
+
+const REV = DEMO_PRODUCT.revision;
+const X200 = `${DEMO_PRODUCT.id} ${REV}`;
 
 /** Rohdatensätze je Adapter in Ladereihenfolge (PDM, ERP, SCM, Excel). */
 const RECORDS: RawRecord[] = [
-  rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'manufacturer', company, undefined, REV),
-  rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'mass', Number.parseFloat(DEMO_PRODUCT.mass), 'kg', REV),
+  rec('pdm', X200, 'manufacturer', company, undefined, REV),
+  rec('pdm', X200, 'mass', Number.parseFloat(DEMO_PRODUCT.mass), 'kg', REV),
   rec('pdm', 'HSG-0001 (Gehäuse)', 'housingMass', 40, 'kg', REV),
-  rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'capacity', Number.parseFloat(DEMO_PRODUCT.capacity), 'kWh', REV),
-  rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'chemistry', DEMO_PRODUCT.chemistry, undefined, REV),
-  rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'nominalVoltage', 400, 'V', REV),
-  rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'cycleTarget', 4000, 'Zyklen', REV),
-  rec('pdm', `${DEMO_PRODUCT.id} ${REV}`, 'temperatureRange', '−20 … 55 °C', undefined, REV),
+  rec('pdm', X200, 'capacity', Number.parseFloat(DEMO_PRODUCT.capacity), 'kWh', REV),
+  rec('pdm', X200, 'chemistry', DEMO_PRODUCT.chemistry, undefined, REV),
+  rec('pdm', X200, 'nominalVoltage', 400, 'V', REV),
+  rec('pdm', X200, 'cycleTarget', 4000, 'Zyklen', REV),
+  rec('pdm', X200, 'temperatureRange', '−20 … 55 °C', undefined, REV),
   rec('pdm', 'DOC-0417 (Demontage)', 'dismantlingDoc', 'Demontageanleitung DOC-0417 (Referenz)', undefined, REV),
   rec('pdm', 'Stückliste Rev. 03', 'bomSpareParts', 'Ersatzteilpositionen aus Stückliste (Batterie, Module, Zellen)', undefined, REV),
 
@@ -170,60 +189,188 @@ const RECORDS: RawRecord[] = [
   rec('excel', 'Ergaenzungen.xlsx · Zeile 9', 'recycledNickelShare', 8, '%'),
 ];
 
-/** Fehlende Lieferungen im Szenario „Fehlende Daten“ – passen zu Schritt 03 (2 offene Datenpunkte). */
-const MISSING_IN_GAP_SCENARIO = new Set(['scm:S-14-CELL (Supplier S-14):chemistryEvidence', 'excel:Ergaenzungen.xlsx · Zeile 9:recycledNickelShare']);
+const WERK = { label: 'Werk', values: [{ sourceId: 'erp' as const, id: PLANT_ID }, { sourceId: 'excel' as const, id: 'Blatt Werk_Energie · Werk 01' }] };
+const ENERGY_GAP = { label: 'Werkbezogener Energieverbrauch 2026', sourceId: 'excel' as const, status: 'missing' as const, detail: 'Import enthält nur Januar bis Juni 2026', responsible: 'Produktion / Energiemanagement' };
+const FACTORS = { label: 'Emissionsfaktoren Hintergrundprozesse', sourceId: 'lca' as const, status: 'available' as const, detail: 'LCI-Datenbank, Lizenz separat prüfen' };
 
-const ID_MAPPINGS: IdMapping[] = [
-  { label: 'Produkt / Artikel', values: [{ sourceId: 'pdm', id: `${DEMO_PRODUCT.id} ${REV}` }, { sourceId: 'erp', id: 'ART-0200' }] },
-  { label: 'Zelle', values: [{ sourceId: 'pdm', id: 'CELL-0001' }, { sourceId: 'scm', id: 'S-14-CELL' }] },
-  { label: 'Gehäuse', values: [{ sourceId: 'pdm', id: 'HSG-0001' }, { sourceId: 'scm', id: 'S-07-HSG' }] },
-  { label: 'Werk', values: [{ sourceId: 'erp', id: PLANT_ID }, { sourceId: 'excel', id: 'Blatt Werk_Energie · Werk 01' }] },
+const SETUP_X200: ProductSetup = {
+  product: DEMO_PRODUCT,
+  assessment: REG_ASSESSMENT,
+  records: RECORDS,
+  idMappings: [
+    { label: 'Produkt / Artikel', values: [{ sourceId: 'pdm', id: X200 }, { sourceId: 'erp', id: 'ART-0200' }] },
+    { label: 'Zelle', values: [{ sourceId: 'pdm', id: 'CELL-0001' }, { sourceId: 'scm', id: 'S-14-CELL' }] },
+    { label: 'Gehäuse', values: [{ sourceId: 'pdm', id: 'HSG-0001' }, { sourceId: 'scm', id: 'S-07-HSG' }] },
+    WERK,
+  ],
+  pcfInputs: [
+    { label: 'Stückliste mit Massen', sourceId: 'pdm', status: 'available', detail: 'Batterie → Module → Zellen, Rev. 03' },
+    { label: 'Materialverbrauch je Fertigungsauftrag', sourceId: 'erp', status: 'available', detail: 'FA-0815' },
+    { label: 'Lieferanten-PCF Zellen', sourceId: 'scm', status: 'available', detail: 'Systemgrenze, Einheit, Zeitraum und Version geprüft; Doppelzählung der Zellfertigung ausgeschlossen' },
+    ENERGY_GAP,
+    FACTORS,
+  ],
+};
+
+/* --- Battery X-300 (Neuen Produktpass anlegen) ---------------------------- */
+
+const REV_NEW = NEW_PRODUCT.revision;
+const X300 = `${NEW_PRODUCT.id} ${REV_NEW}`;
+const CELL_S21 = 'S-21-CELL (Supplier S-21)';
+
+/** Zielattribute, die der neue Zelllieferant S-21 erst auf Nachforderung liefert (Stufe 03). */
+export const SUPPLIER_GAPS = ['evidence.cellChemistry', 'battery.criticalRawMaterials'] as const;
+
+/** Wert ohne führendes System: erfasst der Mensch in Stufe 02 (Battery X-300). */
+export const MANUAL_ATTRIBUTE = 'battery.safetyInstructions';
+
+const RECORDS_NEW: RawRecord[] = [
+  rec('pdm', X300, 'manufacturer', company, undefined, REV_NEW),
+  rec('pdm', X300, 'mass', Number.parseFloat(NEW_PRODUCT.mass), 'kg', REV_NEW),
+  rec('pdm', 'HSG-0300 (Gehäuse)', 'housingMass', 36, 'kg', REV_NEW),
+  rec('pdm', X300, 'capacity', Number.parseFloat(NEW_PRODUCT.capacity), 'kWh', REV_NEW),
+  rec('pdm', X300, 'chemistry', NEW_PRODUCT.chemistry, undefined, REV_NEW),
+  rec('pdm', X300, 'nominalVoltage', 384, 'V', REV_NEW),
+  rec('pdm', X300, 'cycleTarget', 6000, 'Zyklen', REV_NEW),
+  rec('pdm', X300, 'temperatureRange', '−20 … 55 °C', undefined, REV_NEW),
+  rec('pdm', 'DOC-0532 (Demontage)', 'dismantlingDoc', 'Demontageanleitung DOC-0532 (Referenz)', undefined, REV_NEW),
+  rec('pdm', 'Stückliste Rev. 01', 'bomSpareParts', 'Ersatzteilpositionen aus Stückliste (Batterie, Module, Zellen)', undefined, REV_NEW),
+
+  rec('erp', 'ART-0300', 'manufacturer', company),
+  rec('erp', 'ART-0300', 'netWeight', 395000, 'g'),
+  rec('erp', 'ART-0300', 'plant', PLANT_ID),
+  rec('erp', 'ART-0300', 'serialNumberRange', 'Nummernkreis BX300-…'),
+  rec('erp', 'FA-0921 (Fertigungsauftrag)', 'productionOrder', 'je Batterie aus Fertigungsauftrag FA-0921'),
+  rec('erp', 'FA-0921 (Fertigungsauftrag)', 'lifecycleStatus', 'original (neu)'),
+
+  rec('scm', 'S-07-HSG-300 (Lieferant S-07)', 'housingMass', 36, 'kg'),
+  rec('scm', CELL_S21, 'criticalRawMaterials', 'Lithium, Graphit, Phosphor (Lieferantenerklärung)'),
+  rec('scm', CELL_S21, 'chemistryEvidence', 'Zellchemie-Nachweis Supplier S-21 (Referenz)'),
+  rec('scm', CELL_S21, 'cellCycleLife', 6000, 'Zyklen'),
+
+  rec('excel', 'Ergaenzungen.xlsx · Zeile 12', 'eolInformation', 'Rücknahme- und Recyclinghinweise (Referenz)'),
+  rec('excel', 'Ergaenzungen.xlsx · Zeile 13', 'testReportRefs', 'PB-0011, PB-0012'),
+  rec('excel', 'Ergaenzungen.xlsx · Zeile 14', 'recycledNickelShare', 'entfällt – LFP-Zellen enthalten kein Nickel'),
 ];
 
-const rev = DEMO_PRODUCT.revision.replace(/\D/g, '');
+const SETUP_X300: ProductSetup = {
+  product: NEW_PRODUCT,
+  assessment: REG_ASSESSMENT_NEW,
+  records: RECORDS_NEW,
+  idMappings: [
+    { label: 'Produkt / Artikel', values: [{ sourceId: 'pdm', id: X300 }, { sourceId: 'erp', id: 'ART-0300' }] },
+    { label: 'Zelle', values: [{ sourceId: 'pdm', id: 'CELL-0300' }, { sourceId: 'scm', id: 'S-21-CELL' }] },
+    { label: 'Gehäuse', values: [{ sourceId: 'pdm', id: 'HSG-0300' }, { sourceId: 'scm', id: 'S-07-HSG-300' }] },
+    WERK,
+  ],
+  pcfInputs: [
+    { label: 'Stückliste mit Massen', sourceId: 'pdm', status: 'available', detail: 'Batterie → Module → Zellen, Rev. 01' },
+    { label: 'Materialverbrauch je Fertigungsauftrag', sourceId: 'erp', status: 'available', detail: 'FA-0921' },
+    { label: 'Lieferanten-PCF Zellen', sourceId: 'scm', status: 'available', detail: 'Supplier S-21 · Systemgrenze, Einheit, Zeitraum und Version geprüft; Doppelzählung der Zellfertigung ausgeschlossen' },
+    ENERGY_GAP,
+    FACTORS,
+  ],
+};
 
-export function integrationInput(missingDeliveries: boolean): IntegrationInput {
+const fromS21 = (r: RawRecord) => r.objectId.startsWith('S-21');
+
+/** Antwort des neuen Zelllieferanten S-21 (Rohdaten) mit Zielattribut laut Mapping. */
+export const SUPPLIER_RESPONSE = RECORDS_NEW.filter(fromS21).map((record) => ({
+  record,
+  target: MAPPINGS.find((m) => m.sourceId === record.sourceId && m.sourceField === record.field)?.targetAttribute ?? record.field,
+}));
+
+/** Manuelle Erfassung im DPP-Cockpit – nur für Werte ohne führendes System, mit Protokoll. */
+const MANUAL_SOURCE: SourceSystem = {
+  id: 'manual',
+  label: 'Manuelle Erfassung',
+  system: 'DPP-Cockpit (Eingabe)',
+  adapter: 'Formulareingabe mit Protokoll',
+  availability: 'available',
+  readAccess: true,
+  schema: 'Einzelwerte ohne führendes System',
+  owner: 'Produktverantwortung',
+};
+
+const MANUAL_MAPPING: SourceMapping[] = DATA_REQUIREMENTS.filter((r) => r.targetAttribute === MANUAL_ATTRIBUTE).map((r) => ({
+  requirementId: r.id,
+  sourceId: 'manual',
+  sourceField: 'safetyInstructions',
+  targetAttribute: r.targetAttribute,
+  owner: r.owner,
+  acquisitionMode: 'direct',
+  joinKey: 'Produkt-ID',
+  granularity: r.granularity,
+}));
+
+function inputFor(setup: ProductSetup, records: RawRecord[], extra?: { sources: SourceSystem[]; mappings: SourceMapping[] }): IntegrationInput {
+  const { assessment, product } = setup;
+  const rev = product.revision.replace(/\D/g, '');
   return {
-    assessment: REG_ASSESSMENT,
+    assessment,
     plantId: PLANT_ID,
-    sources: SOURCES,
+    sources: [...SOURCES, ...(extra?.sources ?? [])],
     dataRequirements: DATA_REQUIREMENTS,
-    mappings: MAPPINGS,
-    records: missingDeliveries ? RECORDS.filter((r) => !MISSING_IN_GAP_SCENARIO.has(r.id)) : RECORDS,
-    idMappings: ID_MAPPINGS,
+    mappings: [...MAPPINGS, ...(extra?.mappings ?? [])],
+    records,
+    idMappings: setup.idMappings,
     pcf: {
-      modelId: `${DEMO_PRODUCT.id} ${REV}`,
+      modelId: `${product.id} ${product.revision}`,
       plantId: PLANT_ID,
       methodVersion: 'Art. 7 und Anhang II (EU) 2023/1542 – delegierter Rechtsakt im Entwurf (Stufe 01)',
       systemBoundary: 'Lebenszyklusphasen nach Anhang II (vor produktiver Nutzung prüfen)',
       functionalUnit: '1 kWh über die Lebensdauer bereitgestellte Energie (laut Anhang II, prüfen)',
       referencePeriod: '2026',
-      inputs: [
-        { label: 'Stückliste mit Massen', sourceId: 'pdm', status: 'available', detail: 'Batterie → Module → Zellen, Rev. 03' },
-        { label: 'Materialverbrauch je Fertigungsauftrag', sourceId: 'erp', status: 'available', detail: 'FA-0815' },
-        { label: 'Lieferanten-PCF Zellen', sourceId: 'scm', status: 'available', detail: 'Systemgrenze, Einheit, Zeitraum und Version geprüft; Doppelzählung der Zellfertigung ausgeschlossen' },
-        { label: 'Werkbezogener Energieverbrauch 2026', sourceId: 'excel', status: 'missing', detail: 'Import enthält nur Januar bis Juni 2026', responsible: 'Produktion / Energiemanagement' },
-        { label: 'Emissionsfaktoren Hintergrundprozesse', sourceId: 'lca', status: 'available', detail: 'LCI-Datenbank, Lizenz separat prüfen' },
-      ],
+      inputs: setup.pcfInputs,
       resultValue: null,
       resultUnit: 'kg CO₂e/kWh',
       evidenceRefs: [],
       verificationStatus: 'nicht verifiziert',
     },
-    datasetVersion: `DS-${REG_ASSESSMENT.productId}-R${rev}-${REG_ASSESSMENT.companyId}-v0.1`,
+    datasetVersion: `DS-${assessment.productId}-R${rev}-${assessment.companyId}-v0.1`,
   };
 }
 
-export const DATASET_FULL = consolidate(integrationInput(false));
-export const DATASET_GAPS = consolidate(integrationInput(true));
-export const VIEWS_FULL = integrationViews(DATASET_FULL, REG_ASSESSMENT);
-export const VIEWS_GAPS = integrationViews(DATASET_GAPS, REG_ASSESSMENT);
+/** Eingabe der Datenintegration für die Battery X-200. */
+export function integrationInput(): IntegrationInput {
+  return inputFor(SETUP_X200, RECORDS);
+}
 
-/** Datensatz zum Run: Solange Lieferungen offen sind (Szenario „Fehlende Daten“), fehlen sie auch hier. */
+/**
+ * Eingabe für die Battery X-300: Solange die Nachforderung offen ist, fehlen die Lieferungen
+ * von S-21; manuelle Werte kommen aus dem Run (Eingabe des Menschen in Stufe 02).
+ */
+export function integrationInputNew(supplierDelivered: boolean, manual: Record<string, string> = {}): IntegrationInput {
+  const records = supplierDelivered ? RECORDS_NEW : RECORDS_NEW.filter((r) => !fromS21(r));
+  const value = manual[MANUAL_ATTRIBUTE]?.trim();
+  const manualRecords = value ? [rec('manual', `${X300} · Eingabe Produktverantwortung`, 'safetyInstructions', value, undefined, REV_NEW)] : [];
+  return inputFor(SETUP_X300, [...records, ...manualRecords], { sources: [MANUAL_SOURCE], mappings: MANUAL_MAPPING });
+}
+
+export const DATASET_FULL = consolidate(integrationInput());
+export const VIEWS_FULL = integrationViews(DATASET_FULL, REG_ASSESSMENT);
+
+/** Datensätze der X-300 je Eingabestand; klein gehalten, weil nur wenige Kombinationen vorkommen. */
+const NEW_CACHE = new Map<string, { dataset: ConsolidatedDataset; views: ReturnType<typeof integrationViews> }>();
+
+function newPassportData(run: WorkflowDemoState) {
+  const delivered = run.openGaps === 0;
+  const key = `${delivered}|${run.input.manual[MANUAL_ATTRIBUTE] ?? ''}`;
+  let hit = NEW_CACHE.get(key);
+  if (!hit) {
+    if (NEW_CACHE.size > 20) NEW_CACHE.clear();
+    const dataset = consolidate(integrationInputNew(delivered, run.input.manual));
+    hit = { dataset, views: integrationViews(dataset, REG_ASSESSMENT_NEW) };
+    NEW_CACHE.set(key, hit);
+  }
+  return hit;
+}
+
+/** Datensatz zum Run: X-200 bzw. – im Szenario „Neuen Produktpass anlegen“ – X-300 mit dem Stand der Nachforderung. */
 export function datasetFor(run: WorkflowDemoState): ConsolidatedDataset {
-  return { ...(run.openGaps > 0 ? DATASET_GAPS : DATASET_FULL), runId: run.runId };
+  return { ...(run.scenario === 'newPassport' ? newPassportData(run).dataset : DATASET_FULL), runId: run.runId };
 }
 
 export function integrationViewsFor(run: WorkflowDemoState) {
-  return run.openGaps > 0 ? VIEWS_GAPS : VIEWS_FULL;
+  return run.scenario === 'newPassport' ? newPassportData(run).views : VIEWS_FULL;
 }

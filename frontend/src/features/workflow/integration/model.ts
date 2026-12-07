@@ -13,7 +13,8 @@
  */
 import type { Applicability, Assessment } from '../regulatory/model';
 
-export type SourceId = 'pdm' | 'erp' | 'scm' | 'excel' | 'lca';
+/** `manual`: Eingabe im DPP-Cockpit für Werte ohne führendes System (mit Protokoll). */
+export type SourceId = 'pdm' | 'erp' | 'scm' | 'excel' | 'lca' | 'manual';
 
 export interface SourceSystem {
   id: SourceId;

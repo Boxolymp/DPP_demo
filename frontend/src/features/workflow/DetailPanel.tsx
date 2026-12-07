@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { AgentHub } from './AgentHub';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor } from './fixtures';
 import { EventLog } from './parts';
 import type { StageView } from './presentation';
 import { TaskList } from './TaskList';
@@ -15,7 +15,7 @@ import { PanelNo } from './IntroSlot';
  * ein Klick auf einen Agenten filtert nur die Ansicht.
  */
 export function DetailPanel({ stage, run, view }: { stage: StageId; run: WorkflowDemoState; view: StageView }) {
-  const d = STEP_DETAIL[stage];
+  const d = detailFor(run, stage);
   const { mode, states } = view;
   const notRequired = stage !== 'start' && stage !== 'published' && run.status[stage] === 'notRequired';
   const [filterId, setFilterId] = useState<string | null>(null);
@@ -90,10 +90,17 @@ export function DetailPanel({ stage, run, view }: { stage: StageId; run: Workflo
               Abgeschlossener Schritt – nur zur Ansicht.{hasDetails ? ' Befunde lassen sich über „Details“ erneut öffnen.' : ''}
             </p>
           )}
+          {states.includes('input') && (
+            <p className="wf-tasks__note wf-tasks__note--input">
+              Wartet auf Sie – bitte rechts unter „Ihre Aufgabe“ prüfen und bestätigen.
+            </p>
+          )}
           {mode === 'ready' && (
             <p className="wf-tasks__note">
               {stage === 'start'
-                ? 'Bereit – „Workflow starten“ oben rechts startet die erste Stufe.'
+                ? run.scenario === 'newPassport'
+                  ? 'Bereit – „Produktpass anlegen“ oben rechts startet den Ablauf mit der Wahl von Template und Produkt.'
+                  : 'Bereit – „Workflow starten“ oben rechts startet die erste Stufe.'
                 : 'Bereit – „Nächster Schritt“ oben rechts startet diese Stufe.'}
             </p>
           )}

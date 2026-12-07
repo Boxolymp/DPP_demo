@@ -22,14 +22,13 @@ export type PageId = (typeof PAGES)[number]['id'];
 export const productPath = (productId: string, page: PageId) => `/products/${productId}/${page}`;
 
 /**
- * `href` öffnet direkt eine externe Seite (neuer Tab) statt einer Bereichsansicht;
- * `embedUrl` bettet eine Anwendung als Bereichsansicht ein (zwischen Header und Sidebar).
+ * `href` öffnet direkt eine externe Seite (neuer Tab) statt einer Bereichsansicht, z. B. für Anwendungen mit
+ * eigenem Login, der eingebettet (Drittanbieter-Cookies im iframe) nicht erhalten bleibt.
  */
 export interface AreaItem {
   id: string;
   label: string;
   href?: string;
-  embedUrl?: string;
   /** Untereinträge (Dropdown unter dem Eintrag in der Sidebar); Auswahl ebenfalls per `?item=`, IDs je Bereich eindeutig. */
   children?: readonly AreaItem[];
 }
@@ -55,7 +54,7 @@ interface AreaDef {
   icon: IconName;
   items: readonly AreaItem[];
   /**
-   * Eingebettete Anwendung für alle Einträge des Bereichs ohne eigene Ansicht (`AreaItem.embedUrl` hat Vorrang);
+   * Eingebettete Anwendung für alle Einträge des Bereichs ohne eigene Ansicht;
    * lokaler Einbettungs-Proxy aus `dashboard-proxy.js`.
    */
   embedUrl?: string;
@@ -96,7 +95,7 @@ export const AREAS = [
     icon: 'globe',
     items: [
       { id: 'catena-x', label: 'Catena-X' },
-      { id: 'open-dpp', label: 'Open DPP', embedUrl: 'https://cloud.open-dpp.de' },
+      { id: 'open-dpp', label: 'Open DPP', href: 'https://cloud.open-dpp.de' },
     ],
   },
   {

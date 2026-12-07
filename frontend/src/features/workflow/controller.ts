@@ -1,11 +1,13 @@
-import { DEMO_PRODUCT } from './fixtures';
-import { REG_ASSESSMENT } from './regulatory/mock';
+import { pdmProductById, productFor } from './fixtures';
+import { assessmentFor } from './regulatory/mock';
 import type {
   PublishingMode,
   Scenario,
   StageId,
   StepId,
   StepStatus,
+  TaskInput,
+  UserTaskId,
   WorkflowDemoState,
   WorkflowEvent,
 } from './types';
@@ -14,7 +16,39 @@ export type WorkflowAction =
   | { type: 'reset'; scenario?: Scenario }
   | { type: 'select'; stage: StageId }
   | { type: 'setMode'; mode: PublishingMode }
-  | { type: 'advance' };
+  | { type: 'advance' }
+  /** Aufgabe des Menschen bestätigt (Szenario „Neuen Produktpass anlegen“), ggf. mit Eingaben. */
+  | { type: 'confirm'; task: UserTaskId; input?: TaskInput };
+
+/** Ereignis je bestätigter Aufgabe: Meldung und Ergänzung (nach Übernahme der Eingaben). */
+function confirmEvent(task: UserTaskId, s: WorkflowDemoState, templateChanged: boolean): [string, string] {
+  const setup = s.input.setup;
+  switch (task) {
+    case 'template':
+      return setup?.source === 'import'
+        ? ['Datensatz importiert', `${setup.importFile ?? setup.templateName} · Struktur übernommen, Werte nicht · durch Sie`]
+        : ['Template gewählt', `${setup?.templateName ?? '–'} · durch Sie`];
+    case 'product': {
+      const p = pdmProductById(setup?.productId);
+      return ['Produkt aus dem PDM gewählt', `${p ? `${p.name} · ${p.revision}` : '–'} · durch Sie`];
+    }
+    case 'classify':
+      return templateChanged
+        ? ['Einstufung bestätigt, Template angepasst', `${setup?.templateName ?? '–'} · durch Sie`]
+        : ['Einstufung bestätigt', 'Template und Anforderungskatalog übernommen · durch Sie'];
+    default:
+      return CONFIRM_EVENT[task];
+  }
+}
+
+const CONFIRM_EVENT: Record<Exclude<UserTaskId, 'template' | 'product' | 'classify'>, [string, string]> = {
+  complete: ['Angaben ergänzt, Nachforderung gestartet', 'manuelle Erfassung protokolliert · durch Sie'],
+  send: ['Anfrage freigegeben und gesendet', 'Supplier Portal · durch Sie'],
+  accept: ['Lieferantenwerte übernommen', 'geprüft · durch Sie'],
+  release: ['Datenstand freigegeben', 'durch Sie'],
+  review: ['Öffentliche Sicht geprüft', 'durch Sie'],
+  publish: ['Veröffentlichung freigegeben', 'durch Sie'],
+};
 
 /** Ausnahmezweige starten offen; nicht genutzte werden am Ende "nicht benötigt" (Spec §4). */
 const INITIAL_STATUS: Record<StepId, StepStatus> = {
@@ -60,6 +94,8 @@ function events(...specs: EventSpec[]): WorkflowEvent[] {
 
 export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
   runSeq += 1;
+  const product = productFor(scenario);
+  const isNew = scenario === 'newPassport';
   return {
     runId: `run-${Date.now()}-${runSeq}`,
     scenario,
@@ -67,12 +103,13 @@ export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
     selectedStep: 'start',
     status: { ...INITIAL_STATUS },
     product: {
-      id: DEMO_PRODUCT.id,
-      name: DEMO_PRODUCT.name,
-      group: DEMO_PRODUCT.group,
-      revision: DEMO_PRODUCT.revision,
+      id: product.id,
+      name: product.name,
+      group: product.group,
+      revision: product.revision,
     },
-    openGaps: scenario === 'missingData' ? 2 : 0,
+    // Neuer Zelllieferant S-21: zwei Datenpunkte liefert er erst auf Nachforderung (Stufe 03).
+    openGaps: isNew ? 2 : 0,
     openConflicts: scenario === 'conflict' ? 1 : 0,
     qualityGatePassed: false,
     releaseGranted: false,
@@ -85,7 +122,8 @@ export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
       dataspace: 'pending',
       verification: 'pending',
     },
-    events: events(['start', 'Prozessinstanz initialisiert', `${DEMO_PRODUCT.name} · Prozessinstanz`, 'info']),
+    events: events(['start', 'Prozessinstanz initialisiert', isNew ? 'Produktpass anlegen · Ausgangsbasis offen' : `${product.name} · Prozessinstanz`, 'info']),
+    input: { confirmed: [], manual: {} },
     simulated: true,
   };
 }
@@ -110,6 +148,23 @@ export function workflowReducer(state: WorkflowDemoState, action: WorkflowAction
 
     case 'advance':
       return advance(state);
+
+    case 'confirm': {
+      if (state.scenario !== 'newPassport' || state.input.confirmed.includes(action.task)) return state;
+      const patch = action.input?.setup;
+      const prev = state.input.setup;
+      const setup = patch ? ({ ...prev, ...patch } as WorkflowDemoState['input']['setup']) : prev;
+      const next: WorkflowDemoState = {
+        ...state,
+        input: {
+          confirmed: [...state.input.confirmed, action.task],
+          manual: { ...state.input.manual, ...action.input?.manual },
+          ...(setup ? { setup } : {}),
+        },
+      };
+      const [message, detail] = confirmEvent(action.task, next, !!prev && !!patch?.templateId && patch.templateId !== prev.templateId);
+      return { ...next, events: [...state.events, ...events([state.activeStep, message, detail])] };
+    }
 
     default:
       return state;
@@ -136,16 +191,26 @@ function go(
 function advance(state: WorkflowDemoState): WorkflowDemoState {
   switch (state.activeStep) {
     case 'start':
-      return go(state, {}, { '01': 'active' }, '01', events(['01', 'DPP-Prozess ausgelöst', 'Neues Produkt · Marktfreigabe']));
-
-    case '01':
       return go(
         state,
-        { requirementsVersion: REG_ASSESSMENT.catalogVersion },
+        {},
+        { '01': 'active' },
+        '01',
+        state.scenario === 'newPassport'
+          ? events(['01', 'Produktpass-Anlage gestartet', `${state.product.name} · ${state.input.setup?.templateName ?? 'ohne Template'}`])
+          : events(['01', 'DPP-Prozess ausgelöst', 'Neues Produkt · Marktfreigabe']),
+      );
+
+    case '01': {
+      const version = assessmentFor(state.scenario).catalogVersion;
+      return go(
+        state,
+        { requirementsVersion: version },
         { '01': 'completed', '02': 'active' },
         '02',
-        events(['01', 'Anforderungskatalog erstellt', `${REG_ASSESSMENT.catalogVersion} · Policy Automation`]),
+        events(['01', 'Anforderungskatalog erstellt', `${version} · Policy Automation`]),
       );
+    }
 
     case '02': {
       if (state.openGaps > 0) {
@@ -155,14 +220,14 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
           { '02': 'completed', '03': 'active' },
           '03',
           events(
-            ['02', 'Vollständigkeitsprüfung: Pflichtdaten fehlen', `${state.openGaps} offene Datenpunkte`, 'warning'],
-            ['03', 'Nachforderung erzeugt', 'Supplier Portal', 'info'],
+            ['02', 'Vollständigkeitsprüfung: Lieferantendaten fehlen', `${state.openGaps} offene Datenpunkte`, 'warning'],
+            ['03', 'Nachforderung angestoßen', 'Supplier S-21 · Supplier Portal', 'info'],
           ),
         );
       }
       return go(
         state,
-        { dataSnapshotId: 'raw-480' },
+        { dataSnapshotId: `raw-${state.product.id}` },
         { '02': 'completed', '04': 'active' },
         '04',
         events(['02', 'Vollständigkeitsprüfung bestanden', 'Rohdaten im Staging referenziert']),
@@ -170,14 +235,14 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
     }
 
     case '03':
-      // Simulierte Lieferantenantwort: Lücken geschlossen, zurück zu 02.
+      // Lieferantenantwort eingegangen: Lücken geschlossen, zurück zu 02.
       return go(
         state,
         { openGaps: 0 },
         { '03': 'completed', '02': 'active' },
         '02',
         events(
-          ['03', 'Lieferantenantwort eingegangen', 'Supplier Portal'],
+          ['03', 'Lieferantenantwort eingegangen', 'Supplier S-21 · 2 Datenpunkte'],
           ['02', 'Erneute Zusammenführung', 'zurück zu „Produktdaten zusammenführen“', 'info'],
         ),
       );
@@ -252,7 +317,7 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
           ['07', 'Zugriffsrechte gesetzt', 'öffentlich / berechtigt / behördlich'],
           ['07', 'Datenraum-Anbindung aktiviert', 'optional, Catena-X', 'info'],
           ['07', 'Erreichbarkeit geprüft', 'DPP Service erreichbar'],
-          ['07', 'Version 1.0 veröffentlicht', `Revision: ${DEMO_PRODUCT.revision}`],
+          ['07', 'Version 1.0 veröffentlicht', `Revision: ${state.product.revision}`],
           ['published', 'An Workflow zurückgespielt: Produktpass veröffentlicht'],
         ),
       );

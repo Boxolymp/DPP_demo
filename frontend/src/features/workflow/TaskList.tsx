@@ -4,7 +4,7 @@ import { todoDetails, type StageView } from './presentation';
 import { TIMING } from './timing';
 import type { AgentTask, WorkflowDemoState } from './types';
 
-const STATE_TEXT = { done: 'erledigt', running: 'läuft', open: 'ausstehend' } as const;
+const STATE_TEXT = { done: 'erledigt', running: 'läuft', input: 'wartet auf Ihre Eingabe', open: 'ausstehend' } as const;
 
 /**
  * Hält das laufende To-do im scrollbaren Mittelpanel sichtbar – nur wenn es
@@ -54,9 +54,12 @@ export function TaskList({
   const baseId = useId();
   const { states, running } = view;
 
+  const waiting = states.indexOf('input');
+  const current = running >= 0 ? running : waiting;
+
   useEffect(() => {
-    if (running >= 0 && runningRef.current) keepVisible(runningRef.current);
-  }, [running]);
+    if (current >= 0 && runningRef.current) keepVisible(runningRef.current);
+  }, [current]);
 
   const toggle = (i: number) =>
     setOpened((cur) => {
@@ -83,7 +86,7 @@ export function TaskList({
           return (
             <li
               key={t.id ?? `${t.agent}-${t.text}`}
-              ref={isRunning ? runningRef : undefined}
+              ref={i === current ? runningRef : undefined}
               className={`wf-task wf-task--${st}${showDetails ? ' is-expanded' : ''}`}
             >
               <div className="wf-task__row">

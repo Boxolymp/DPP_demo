@@ -3,7 +3,9 @@ import { initWorkflow } from '../controller';
 import { STEP_DETAIL } from '../fixtures';
 import { assessRegulatory } from '../regulatory/model';
 import { REG_ASSESSMENT, REG_INPUT } from '../regulatory/mock';
-import { DATASET_FULL, DATASET_GAPS, datasetFor, integrationInput, VIEWS_FULL } from './mock';
+import { DATASET_FULL, datasetFor, integrationInput, integrationInputNew, MANUAL_ATTRIBUTE, SUPPLIER_GAPS, VIEWS_FULL } from './mock';
+
+const DATASET_GAPS = consolidate(integrationInputNew(false));
 import { consolidate, countCoverage, COVERAGE_ORDER } from './model';
 import { COVERAGE_LIGHT, handoverVerdict, INTEGRATION_BLOCKS } from './view';
 
@@ -58,7 +60,7 @@ describe('Übernahme aus Stufe 01', () => {
 
   it('anderer Kontext aus Stufe 01 → anderer Datenumfang (keine ungeprüfte Wiederverwendung)', () => {
     const other = assessRegulatory({ ...REG_INPUT, company: { ...REG_INPUT.company, placesOnMarketFirst: false } });
-    const d = consolidate({ ...integrationInput(false), assessment: other });
+    const d = consolidate({ ...integrationInput(), assessment: other });
     expect(d.coverage.total).toBeLessThan(DATASET_FULL.coverage.total);
   });
 });
@@ -97,7 +99,7 @@ describe('Konsolidierung', () => {
   });
 
   it('nicht verfügbare Quelle → betroffene Attribute nicht gefunden, Übergabe blockiert', () => {
-    const base = integrationInput(false);
+    const base = integrationInput();
     const d = consolidate({ ...base, sources: base.sources.map((s) => (s.id === 'scm' ? { ...s, availability: 'unavailable' as const } : s)) });
     expect(d.sourceRuns.find((r) => r.sourceId === 'scm')?.status).toBe('unavailable');
     expect(attr('Kritische Rohstoffe', d).status).toBe('not_found');
@@ -125,20 +127,33 @@ describe('PCF', () => {
   });
 });
 
-describe('Szenario „Fehlende Daten“', () => {
-  it('blockierende Lücken entsprechen den offenen Datenpunkten der Nachforderung (Schritt 03)', () => {
-    const blocking = DATASET_GAPS.openIssues.filter((i) => i.blocking);
-    expect(blocking).toHaveLength(initWorkflow('missingData').openGaps);
-    expect(blocking.map((b) => b.owner).sort()).toEqual(['LCA / QM', 'Supplier S-14']);
+describe('Szenario „Neuen Produktpass anlegen“ (Battery X-300)', () => {
+  const full = consolidate(integrationInputNew(true, { [MANUAL_ATTRIBUTE]: 'SI-0300' }));
+
+  it('dieselben Datenanforderungen und Mappings wie die X-200 (DPP-Readiness), eigene Werte', () => {
+    expect(full.coverage.total).toBe(DATASET_FULL.coverage.total);
+    expect(full.productId).toBe('BAT-00300');
+    expect(attr('Batteriemasse', full)).toMatchObject({ value: 395, unit: 'kg', status: 'available' });
+  });
+
+  it('vor der Nachforderung fehlen genau die Lieferungen von S-21; die Übergabe ist blockiert', () => {
+    for (const t of SUPPLIER_GAPS) expect(DATASET_GAPS.consolidatedAttributes.find((a) => a.targetAttribute === t)?.status).toBe('not_found');
+    expect(DATASET_GAPS.openIssues.filter((i) => i.blocking).map((i) => i.text)).toEqual([expect.stringContaining('Zellchemie-Nachweis')]);
     expect(DATASET_GAPS.handover).toBe('blocked');
-    expect(DATASET_FULL.handover).toBe('ready_for_validation');
+  });
+
+  it('nach Antwort und manueller Erfassung bereit zur Validierung; Herkunft „Manuelle Erfassung“', () => {
+    expect(full.handover).toBe('ready_for_validation');
+    expect(attr('Sicherheitshinweise', full)).toMatchObject({ value: 'SI-0300', sourceId: 'manual', status: 'available' });
+    expect(attr('Gehäusemasse (Massenabgleich)', full).status).toBe('available'); // PDM und S-07 stimmen überein
   });
 
   it('der Run wählt den Datenstand: vor der Antwort Lücken, danach vollständig', () => {
-    const run = initWorkflow('missingData');
+    const run = initWorkflow('newPassport');
     expect(datasetFor(run).handover).toBe('blocked');
     expect(datasetFor({ ...run, openGaps: 0 }).handover).toBe('ready_for_validation');
     expect(datasetFor(run).runId).toBe(run.runId);
+    expect(datasetFor(initWorkflow('happy')).productId).toBe('BAT-00200');
   });
 });
 
@@ -150,7 +165,7 @@ describe('Ergebnisspalte Connect – Fazit zur Übergabe', () => {
     expect(v.statement).toContain(DATASET_FULL.datasetVersion);
   });
 
-  it('Szenario „Fehlende Daten“: Nein mit den blockierenden Angaben', () => {
+  it('X-300 vor der Nachforderung: Nein mit den blockierenden Angaben', () => {
     const v = handoverVerdict(DATASET_GAPS);
     expect(v).toMatchObject({ answer: 'Nein', light: 'red' });
     expect(v.blocking.length).toBe(DATASET_GAPS.openIssues.filter((i) => i.blocking).length);

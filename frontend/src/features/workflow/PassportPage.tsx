@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DemoNote, Logo } from '../../app/shell/AppShell';
 import { Icon } from '../../components/ui/Icon';
+import { saveFile } from '../../lib/download';
 import {
   LEVEL_ORDER,
-  PASSPORT_ID,
+  PASSPORTS,
   passportUrl,
   publicPassport,
+  publishedRun,
   publicRoot,
   type PassportEvent,
   type PassportLevel,
@@ -92,8 +94,9 @@ function HistoryItem({ event }: { event: PassportEvent }) {
 
 export function PassportPage() {
   const { passportId } = useParams();
-  const passport = useMemo(() => (passportId === PASSPORT_ID ? publicPassport() : null), [passportId]);
-  const url = useMemo(() => passportUrl(publicRoot(), passportId ?? PASSPORT_ID), [passportId]);
+  const scenario = passportId ? PASSPORTS[passportId] : undefined;
+  const passport = useMemo(() => (scenario ? publicPassport(publishedRun(scenario)) : null), [scenario]);
+  const url = useMemo(() => passportUrl(publicRoot(), passportId ?? ''), [passportId]);
   const [level, setLevel] = useState<PassportLevel | 'all'>('all');
   const [tab, setTab] = useState<Tab>('dpp');
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -128,14 +131,7 @@ export function PassportPage() {
   const copyLink = async () => {
     setCopied((await copyText(url)) ? 'Link kopiert' : 'Kopieren nicht möglich – Link bitte manuell kopieren');
   };
-  const downloadQr = () => {
-    const href = URL.createObjectURL(new Blob([qrSvgMarkup(url)], { type: 'image/svg+xml' }));
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = `DPP-${passport.id}-QR.svg`;
-    a.click();
-    URL.revokeObjectURL(href);
-  };
+  const downloadQr = () => saveFile(`DPP-${passport.id}-QR.svg`, qrSvgMarkup(url), 'image/svg+xml');
 
   return (
     <div className="pp">

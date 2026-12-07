@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Icon } from '../../components/ui/Icon';
-import { DEMO_PRODUCT, STEP_WORKSPACE } from './fixtures';
+import { Icon, type IconName } from '../../components/ui/Icon';
+import { productFor, workspaceFor } from './fixtures';
 import { IntegrationResult } from './IntegrationResult';
 import { Rows } from './parts';
 import type { StageView } from './presentation';
 import { PublishedTab } from './PublishedWorkspace';
 import { CreateResult } from './CreateResult';
 import { RegulatoryResult } from './RegulatoryResult';
+import { RequestResult } from './RequestResult';
+import { SetupResult } from './SetupResult';
+import { TaskSlot } from './ResultColumn';
 import { ShareResult } from './ShareResult';
 import { TrustResult } from './TrustResult';
 import type { PublishingMode, StageId, WorkflowDemoState } from './types';
 import { PanelNo } from './IntroSlot';
+import { UserTaskCard, type ConfirmTask } from './UserTaskCard';
+import { productChosen } from './userTasks';
+
+const HEAD_ICON: Partial<Record<StageId, IconName>> = { start: 'layers', '01': 'scale', '02': 'database', '03': 'truck', '04': 'shield', '05': 'users', '07': 'globe' };
 
 const PENDING_TEXT: Record<StageView['mode'], string> = {
   preview: 'Vorschau – Ergebnisse liegen erst nach Ausführung dieses Schritts vor.',
@@ -25,6 +32,7 @@ export function ProductWorkspace({
   view,
   modeOpen,
   onMode,
+  onConfirm,
 }: {
   stage: StageId;
   run: WorkflowDemoState;
@@ -32,8 +40,10 @@ export function ProductWorkspace({
   /** Bereitstellungsoption wählbar (Share bereit, nicht gestartet). */
   modeOpen: boolean;
   onMode: (m: PublishingMode) => void;
+  /** Aufgabe des Menschen bestätigen (Szenario „Neuen Produktpass anlegen“). */
+  onConfirm: ConfirmTask;
 }) {
-  const ws = STEP_WORKSPACE[stage];
+  const ws = workspaceFor(run, stage);
   const [tab, setTab] = useState(0);
   // Beim Wechsel des betrachteten Schritts den ersten Tab aktivieren.
   useEffect(() => setTab(0), [stage]);
@@ -48,15 +58,20 @@ export function ProductWorkspace({
     <section className="wf-panel wf-panel--workspace" aria-label={ws.title}>
       <header className="wf-panel__head">
         <PanelNo no={3} />
-        <span className="wf-panel__hicon"><Icon name={stage === '01' ? 'scale' : stage === '02' ? 'database' : stage === '04' ? 'shield' : stage === '05' ? 'users' : stage === '07' ? 'globe' : 'box'} size={18} /></span>
+        <span className="wf-panel__hicon"><Icon name={HEAD_ICON[stage] ?? 'box'} size={18} /></span>
         <h2>{ws.title}</h2>
-        <span className="wf-panel__context">{run.product.name}</span>
+        <span className="wf-panel__context">{productChosen(run) ? run.product.name : 'Produkt noch nicht gewählt'}</span>
       </header>
 
-      {stage === '01' ? (
+      <TaskSlot.Provider value={<UserTaskCard stage={stage} run={run} view={view} onConfirm={onConfirm} />}>
+      {stage === 'start' && run.scenario === 'newPassport' ? (
+        <SetupResult run={run} view={view} onConfirm={onConfirm} />
+      ) : stage === '01' ? (
         <RegulatoryResult run={run} view={view} />
       ) : stage === '02' ? (
         <IntegrationResult run={run} view={view} />
+      ) : stage === '03' ? (
+        <RequestResult run={run} view={view} />
       ) : stage === '04' || stage === '05' ? (
         <TrustResult stage={stage} run={run} view={view} />
       ) : stage === '06' ? (
@@ -79,7 +94,7 @@ export function ProductWorkspace({
                 </div>
               )}
               <div className="wf-product__main">
-                <img className="wf-product__img" src={DEMO_PRODUCT.image} alt="" width="92" height="64" loading="lazy" />
+                <img className="wf-product__img" src={productFor(run.scenario).image} alt="" width="92" height="64" loading="lazy" />
                 <div>
                   <strong>{run.product.name}</strong>
                   <span className="wf-product__meta"><span className="wf-product__key">Produkt-ID:</span> {run.product.id}</span>
@@ -145,6 +160,7 @@ export function ProductWorkspace({
           </div>
         </div>
       )}
+      </TaskSlot.Provider>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { createHighlights, createVerdict, createViewsFor, submodelFill, TEMPLATE } from './create';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor } from './fixtures';
 import type { StageView } from './presentation';
 import { Amp, doneChecker, Findings, KV, Lead, Question, ResultColumn, Verdict } from './ResultColumn';
 import { ModeChoice } from './ShareResult';
@@ -42,7 +42,7 @@ export function CreateResult({
   modeOpen: boolean;
   onMode: (m: PublishingMode) => void;
 }) {
-  const tasks = STEP_DETAIL['06'].tasks;
+  const tasks = detailFor(run, '06').tasks;
   const done = doneChecker(tasks, view);
   const views = createViewsFor(run);
   const { submodels, unmapped } = submodelFill(run);

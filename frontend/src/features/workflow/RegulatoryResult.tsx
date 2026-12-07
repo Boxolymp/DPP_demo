@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../../components/ui/Icon';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor } from './fixtures';
 import type { StageView } from './presentation';
 import { Amp, Chip, doneChecker, KV, Lead, Question, ResultColumn, Verdict } from './ResultColumn';
-import { APPLICABILITY_LABEL, CATEGORY_LABEL, fmtDate, ROLE_LABEL, SOURCE_KIND_LABEL, type Obligation } from './regulatory/model';
-import { REG_ASSESSMENT as A } from './regulatory/mock';
+import { APPLICABILITY_LABEL, CATEGORY_LABEL, fmtDate, ROLE_LABEL, SOURCE_KIND_LABEL, type Assessment, type Obligation } from './regulatory/model';
+import { assessmentFor } from './regulatory/mock';
 import {
   deadlines,
   legalBasis,
@@ -33,9 +33,9 @@ type Done = (id: string) => boolean;
 
 const missing = (v: string | undefined, text = 'nicht angegeben') => v ?? <Chip tone="warn">{text}</Chip>;
 
-function ContextBlock({ done }: { done: Done }) {
-  const p = A.productContext;
-  const c = A.companyContext;
+function ContextBlock({ a, done }: { a: Assessment; done: Done }) {
+  const p = a.productContext;
+  const c = a.companyContext;
   const rows: { label: string; value: ReactNode }[] = [];
   if (done('R01')) {
     rows.push(
@@ -56,7 +56,7 @@ function ContextBlock({ done }: { done: Done }) {
       { label: 'Unternehmenstyp', value: `${c.businessDescription} (Geschäftsbeschreibung)` },
       { label: 'Rechtliche Rolle', value: `${ROLE_LABEL[c.role]}${c.roleConfirmed ? ' (im Szenario bestätigt)' : ''}` },
       { label: 'Tätigkeit', value: c.activityLabel },
-      { label: 'Zielmarkt', value: A.marketContext.market },
+      { label: 'Zielmarkt', value: a.marketContext.market },
       { label: 'Größen-/Umsatzkriterium', value: c.dueDiligenceSize ? (c.dueDiligenceSize === 'met' ? 'erfüllt' : 'nicht erfüllt') : missing(undefined) },
     );
   }
@@ -64,7 +64,7 @@ function ContextBlock({ done }: { done: Done }) {
     done('R02') && done('R03') && p.category ? (
       <Lead>
         Die {p.name} ist eine <strong>{CATEGORY_LABEL[p.category]}</strong>; {c.name} ist <strong>{ROLE_LABEL[c.role]}</strong> im Markt{' '}
-        {A.marketContext.market}.
+        {a.marketContext.market}.
       </Lead>
     ) : (
       <Lead>
@@ -78,11 +78,11 @@ function ContextBlock({ done }: { done: Done }) {
   );
 }
 
-function LegalBlock({ done }: { done: Done }) {
-  const bases = legalBasis(A);
-  const drafts = A.sourceChecks.filter((s) => s.retrieval === 'retrieved' && s.source?.legalStatus === 'draft').length;
-  const nonBinding = A.sourceChecks.filter((s) => s.source && !s.source.binding).length;
-  const gaps = A.coverage.expected - A.coverage.retrieved;
+function LegalBlock({ a, done }: { a: Assessment; done: Done }) {
+  const bases = legalBasis(a);
+  const drafts = a.sourceChecks.filter((s) => s.retrieval === 'retrieved' && s.source?.legalStatus === 'draft').length;
+  const nonBinding = a.sourceChecks.filter((s) => s.source && !s.source.binding).length;
+  const gaps = a.coverage.expected - a.coverage.retrieved;
   return (
     <Question
       summary={
@@ -114,9 +114,9 @@ function LegalBlock({ done }: { done: Done }) {
       </ul>
 
       {done('R06') &&
-        A.changeImpacts.map(({ change, affectedRequirementIds, activated }) => {
-          const act = A.sourceChecks.find((s) => s.id === change.sourceId)?.source?.short ?? change.sourceId;
-          const target = A.obligations.find((o) => o.ruleId === change.ruleId);
+        a.changeImpacts.map(({ change, affectedRequirementIds, activated }) => {
+          const act = a.sourceChecks.find((s) => s.id === change.sourceId)?.source?.short ?? change.sourceId;
+          const target = a.obligations.find((o) => o.ruleId === change.ruleId);
           return (
             <div key={change.id} className="wf-reg__change">
               <div className="wf-reg__line">
@@ -149,20 +149,20 @@ function LegalBlock({ done }: { done: Done }) {
 
       {done('R05') && (
         <details className="wf-reg__more">
-          <summary>Rechtsstand und Quellen ({A.sourceChecks.length})</summary>
+          <summary>Rechtsstand und Quellen ({a.sourceChecks.length})</summary>
           <KV
             rows={[
-              { label: 'Prüfzeitpunkt', value: fmtDate(A.assessmentDate) },
+              { label: 'Prüfzeitpunkt', value: fmtDate(a.assessmentDate) },
               {
                 label: 'Quellenabdeckung',
-                value: <Chip tone={gaps ? 'open' : 'info'}>{`${A.coverage.retrieved} von ${A.coverage.expected} · relativ zum Prüfumfang`}</Chip>,
+                value: <Chip tone={gaps ? 'open' : 'info'}>{`${a.coverage.retrieved} von ${a.coverage.expected} · relativ zum Prüfumfang`}</Chip>,
               },
               { label: 'Aktualität', value: <Chip tone={drafts ? 'warn' : 'info'}>{drafts ? `${drafts} Rechtsakt im Entwurf` : 'kein Entwurf offen'}</Chip> },
               { label: 'Nicht rechtsverbindlich', value: `${nonBinding} Referenzen (Norm, konsolidierte Fassung, Entwurf)` },
             ]}
           />
           <ul className="wf-reg__list">
-            {A.sourceChecks.map((s) => (
+            {a.sourceChecks.map((s) => (
               <li key={s.id} className="wf-reg__item">
                 <div className="wf-reg__line">
                   <strong>{s.source?.short ?? s.id}</strong>
@@ -177,7 +177,7 @@ function LegalBlock({ done }: { done: Done }) {
           </ul>
         </details>
       )}
-      <p className="wf-reg__scope">Prüfumfang: Regelbasis Batteriepass {A.ruleSetVersion} – keine Aussage zu sonstiger Unternehmensregulatorik.</p>
+      <p className="wf-reg__scope">Prüfumfang: Regelbasis Batteriepass {a.ruleSetVersion} – keine Aussage zu sonstiger Unternehmensregulatorik.</p>
     </Question>
   );
 }
@@ -201,8 +201,8 @@ function ObligationItem({ o }: { o: Obligation }) {
   );
 }
 
-function ObligationsBlock() {
-  const counts = lightCounts(A.obligations);
+function ObligationsBlock({ a }: { a: Assessment }) {
+  const counts = lightCounts(a.obligations);
   return (
     <Question
       summary={
@@ -215,7 +215,7 @@ function ObligationsBlock() {
       }
     >
       {LIGHT_ORDER.filter((l) => counts[l] > 0).map((l) => {
-        const items = A.obligations.filter((o) => LIGHT[o.status] === l);
+        const items = a.obligations.filter((o) => LIGHT[o.status] === l);
         const list = (
           <ul className="wf-reg__list">
             {items.map((o) => (
@@ -244,9 +244,9 @@ function ObligationsBlock() {
   );
 }
 
-function DeadlinesBlock() {
-  const items = deadlines(A);
-  const next = items.find((d) => d.light === 'red' && d.date >= A.assessmentDate);
+function DeadlinesBlock({ a }: { a: Assessment }) {
+  const items = deadlines(a);
+  const next = items.find((d) => d.light === 'red' && d.date >= a.assessmentDate);
   return (
     <Question
       summary={
@@ -276,10 +276,10 @@ function DeadlinesBlock() {
   );
 }
 
-function RequirementsBlock({ done, handedOver }: { done: Done; handedOver: boolean }) {
-  const total = A.requirements.length;
-  const counts = lightCounts(A.requirements);
-  const categories = [...new Set(A.requirements.map((r) => r.category))];
+function RequirementsBlock({ a, done, handedOver }: { a: Assessment; done: Done; handedOver: boolean }) {
+  const total = a.requirements.length;
+  const counts = lightCounts(a.requirements);
+  const categories = [...new Set(a.requirements.map((r) => r.category))];
   const summary = LIGHT_ORDER.filter((l) => counts[l] > 0)
     .map((l) => `${counts[l]} ${LIGHT_LABEL[l]}`)
     .join(' · ');
@@ -307,7 +307,7 @@ function RequirementsBlock({ done, handedOver }: { done: Done; handedOver: boole
       </ul>
       <ul className="wf-reg__cats">
         {categories.map((cat) => {
-          const items = A.requirements.filter((r) => r.category === cat);
+          const items = a.requirements.filter((r) => r.category === cat);
           const c = lightCounts(items);
           return (
             <li key={cat} title={LIGHT_ORDER.filter((l) => c[l]).map((l) => `${c[l]} ${LIGHT_LABEL[l]}`).join(' · ')}>
@@ -319,7 +319,7 @@ function RequirementsBlock({ done, handedOver }: { done: Done; handedOver: boole
       <details className="wf-reg__more">
         <summary>Einzelanforderungen ({total})</summary>
         <ul className="wf-reg__list">
-          {A.requirements.map((r) => (
+          {a.requirements.map((r) => (
             <li key={r.id} className="wf-reg__item">
               <details>
                 <summary className="wf-reg__line">
@@ -350,15 +350,15 @@ function RequirementsBlock({ done, handedOver }: { done: Done; handedOver: boole
       </details>
       {done('R09') && (
         <details className="wf-reg__more">
-          <summary>Anforderungskatalog {A.catalogVersion}</summary>
+          <summary>Anforderungskatalog {a.catalogVersion}</summary>
           <KV
             rows={[
-              { label: 'Katalog', value: A.catalogId },
-              { label: 'Version', value: A.catalogVersion },
-              { label: 'Produkt / Revision', value: `${A.productId} · ${A.productRevision}` },
-              { label: 'Unternehmen / Markt', value: `${A.companyId} · ${A.marketContext.market}` },
-              { label: 'Bewertungsstichtag', value: fmtDate(A.assessmentDate) },
-              { label: 'Regelbasis', value: `Batteriepass ${A.ruleSetVersion}` },
+              { label: 'Katalog', value: a.catalogId },
+              { label: 'Version', value: a.catalogVersion },
+              { label: 'Produkt / Revision', value: `${a.productId} · ${a.productRevision}` },
+              { label: 'Unternehmen / Markt', value: `${a.companyId} · ${a.marketContext.market}` },
+              { label: 'Bewertungsstichtag', value: fmtDate(a.assessmentDate) },
+              { label: 'Regelbasis', value: `Batteriepass ${a.ruleSetVersion}` },
               { label: 'Anforderungen', value: `${total} · ${summary}` },
               {
                 label: 'Übergabe',
@@ -372,25 +372,25 @@ function RequirementsBlock({ done, handedOver }: { done: Done; handedOver: boole
   );
 }
 
-const ISSUE_KIND: Record<(typeof A.openIssues)[number]['kind'], string> = {
+const ISSUE_KIND: Record<Assessment['openIssues'][number]['kind'], string> = {
   context: 'Produkt- oder Unternehmensangabe',
   source: 'Rechtsquelle',
   rule: 'Anforderung',
 };
 
-function OpenBlock() {
-  const verdict = passVerdict(A);
+function OpenBlock({ a }: { a: Assessment }) {
+  const verdict = passVerdict(a);
   return (
     <Question
       summary={
-        <Lead light={A.openIssues.length ? 'yellow' : 'green'}>
-          {A.openIssues.length ? `${A.openIssues.length} Punkte sind offen` : 'Keine offenen Punkte'}
-          {verdict?.answer === 'Ja' && A.openIssues.length ? ' – die Batteriepass-Pflicht selbst ist eindeutig bewertet.' : '.'}
+        <Lead light={a.openIssues.length ? 'yellow' : 'green'}>
+          {a.openIssues.length ? `${a.openIssues.length} Punkte sind offen` : 'Keine offenen Punkte'}
+          {verdict?.answer === 'Ja' && a.openIssues.length ? ' – die Batteriepass-Pflicht selbst ist eindeutig bewertet.' : '.'}
         </Lead>
       }
     >
       <ul className="wf-reg__list">
-        {A.openIssues.map((i) => (
+        {a.openIssues.map((i) => (
           <li key={i.id} className="wf-reg__item">
             <div className="wf-reg__line">
               <span>{i.text}</span>
@@ -403,10 +403,10 @@ function OpenBlock() {
   );
 }
 
-function VerdictBlock() {
-  const v = passVerdict(A);
+function VerdictBlock({ a }: { a: Assessment }) {
+  const v = passVerdict(a);
   if (!v) return null;
-  const act = A.sourceChecks.find((s) => s.id === v.obligation.actId)?.source?.short;
+  const act = a.sourceChecks.find((s) => s.id === v.obligation.actId)?.source?.short;
   return (
     <Verdict light={v.light} question="Ist ein Batteriepass Pflicht?" answer={v.answer} statement={v.statement}>
       <KV
@@ -446,17 +446,18 @@ const EMPTY_TEXT: Record<StageView['mode'], string> = {
 };
 
 export function RegulatoryResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
-  const done = doneChecker(STEP_DETAIL['01'].tasks, view);
+  const a = assessmentFor(run.scenario);
+  const done = doneChecker(detailFor(run, '01').tasks, view);
   const content: Record<ResultBlockId, ReactNode> = {
-    context: <ContextBlock done={done} />,
-    legal: <LegalBlock done={done} />,
-    obligations: <ObligationsBlock />,
-    deadlines: <DeadlinesBlock />,
-    requirements: <RequirementsBlock done={done} handedOver={run.status['01'] === 'completed'} />,
-    open: <OpenBlock />,
-    verdict: <VerdictBlock />,
+    context: <ContextBlock a={a} done={done} />,
+    legal: <LegalBlock a={a} done={done} />,
+    obligations: <ObligationsBlock a={a} />,
+    deadlines: <DeadlinesBlock a={a} />,
+    requirements: <RequirementsBlock a={a} done={done} handedOver={run.status['01'] === 'completed'} />,
+    open: <OpenBlock a={a} />,
+    verdict: <VerdictBlock a={a} />,
   };
   return (
-    <ResultColumn blocks={RESULT_BLOCKS} content={content} done={done} view={view} emptyIcon="scale" emptyText={EMPTY_TEXT} highlights={regHighlights(A)} />
+    <ResultColumn blocks={RESULT_BLOCKS} content={content} done={done} view={view} emptyIcon="scale" emptyText={EMPTY_TEXT} highlights={regHighlights(a)} />
   );
 }

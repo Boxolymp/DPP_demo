@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isLocalOnly, LEVEL_ORDER, passportPath, passportUrl, publicPassport, publishedRun } from './passport';
+import { isLocalOnly, LEVEL_ORDER, PASSPORTS, passportPath, passportUrl, publicPassport, publishedRun } from './passport';
 
 describe('QR-Ziel: mobile Pass-Seite', () => {
   it('baut die absolute Adresse aus der Basisadresse, auch unter einem Unterpfad', () => {
-    expect(passportPath()).toBe('passport/BAT-00200');
-    expect(passportUrl('https://dpp.example.org')).toBe('https://dpp.example.org/passport/BAT-00200');
-    expect(passportUrl('https://dpp.example.org/demo/')).toBe('https://dpp.example.org/demo/passport/BAT-00200');
+    expect(passportPath('BAT-00200')).toBe('passport/BAT-00200');
+    expect(passportUrl('https://dpp.example.org', 'BAT-00200')).toBe('https://dpp.example.org/passport/BAT-00200');
+    expect(passportUrl('https://dpp.example.org/demo/', 'BAT-00300')).toBe('https://dpp.example.org/demo/passport/BAT-00300');
   });
 
   it('erkennt Adressen, die ein Smartphone nicht erreicht', () => {
@@ -56,5 +56,28 @@ describe('Öffentliche Pass-Ansicht', () => {
   it('Historie nur mit belegten Ereignissen; Datum nur, wo im Datenbestand vorhanden', () => {
     expect(passport.history.map((e) => e.title)).toEqual(['Inverkehrbringen (geplant)', 'Produktpass veröffentlicht', 'Herstellung']);
     expect(passport.history.filter((e) => e.when).map((e) => e.when)).toEqual(['01.03.2027']);
+  });
+});
+
+describe('Öffentliche Pass-Seite der Battery X-300 (Neuen Produktpass anlegen)', () => {
+  const passport = publicPassport(publishedRun(PASSPORTS['BAT-00300']));
+  const rows = passport.sections.flatMap((s) => s.rows);
+  const row = (label: string) => rows.find((r) => r.label === label);
+
+  it('eigene Kennung, eigene Werte aus dem Datensatz der X-300', () => {
+    expect(passport).toMatchObject({ id: 'BAT-00300', name: 'Battery X-300', revision: 'Rev. 01', dppVersion: '1.0' });
+    expect(row('Batteriemasse')).toMatchObject({ value: '395 kg', available: true });
+    expect(row('Batteriechemie')?.value).toBe('LFP');
+    expect(row('Zellchemie-Nachweis')?.value).toBe('liegt vor'); // nach der Nachforderung eingegangen
+    expect(passport.history.filter((e) => e.when).map((e) => e.when)).toEqual(['01.06.2027']);
+  });
+
+  it('keine Lieferanten- und keine manuell erfassten internen Angaben', () => {
+    expect(JSON.stringify(passport)).not.toMatch(/S-21|S-07|SI-0300/);
+    expect(row('Sicherheitshinweise')).toBeUndefined();
+  });
+
+  it('unbekannte Kennung hat keinen Pass', () => {
+    expect(PASSPORTS['BAT-99999']).toBeUndefined();
   });
 });

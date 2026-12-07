@@ -21,7 +21,7 @@ const ITEM_VIEWS: Partial<Record<string, LazyExoticComponent<ComponentType>>> = 
 };
 
 /**
- * Bereichsseite der Sidebar. Einträge mit eigener Ansicht zeigen diese; sonst zeigen Einträge bzw. Bereiche mit
+ * Bereichsseite der Sidebar. Einträge mit eigener Ansicht zeigen diese; sonst zeigen Bereiche mit
  * `embedUrl` ausschließlich die eingebettete Anwendung; ohne beides bewusst nur Platzhalter, damit keine Inhalte erfunden werden.
  */
 export function AreaPage({ areaId }: { areaId: Area['id'] }) {
@@ -33,7 +33,7 @@ export function AreaPage({ areaId }: { areaId: Area['id'] }) {
   const item = flatAreaItems(items).find((i) => i.id === selectedId);
   const activeTop = topLevelItemOf(items, selectedId);
   const View = item ? ITEM_VIEWS[`${area.id}/${item.id}`] : undefined;
-  const embedUrl = View ? undefined : (item?.embedUrl ?? ('embedUrl' in area ? area.embedUrl : undefined));
+  const embedUrl = View || !('embedUrl' in area) ? undefined : area.embedUrl;
   const parentLabel = item && activeTop && activeTop !== item ? `${activeTop.label} · ` : '';
 
   if (embedUrl) {

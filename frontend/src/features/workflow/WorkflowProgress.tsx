@@ -39,17 +39,19 @@ function StepIcon({ icon }: { icon: IconName }) {
 function StepRow({
   step,
   paused,
+  awaitingInput,
   selected,
   onSelect,
   runningStage,
 }: {
   step: ProgressStep;
   paused: boolean;
+  awaitingInput: boolean;
   selected: boolean;
   onSelect: Select;
   runningStage: StageId | null;
 }) {
-  const state = stepStateText(step, paused);
+  const state = stepStateText(step, paused, awaitingInput);
   const active = step.status === 'active';
   return (
     <li className={`wf-ps wf-ps--${step.status}${step.running ? ' is-running' : ''}`}>
@@ -121,11 +123,14 @@ export function WorkflowProgress({
   state,
   runningStage,
   paused,
+  awaitingInput = false,
   onSelect,
 }: {
   state: WorkflowDemoState;
   runningStage: StageId | null;
   paused: boolean;
+  /** Die laufende Stufe hält an einer Aufgabe des Menschen. */
+  awaitingInput?: boolean;
   onSelect: Select;
 }) {
   const sel = state.selectedStep;
@@ -184,8 +189,14 @@ export function WorkflowProgress({
             variant={started ? 'start' : 'ready'}
             no="00"
             stage="start"
-            label="DPP-Pflicht prüfen"
-            sub="Braucht dieses Produkt einen Produktpass?"
+            label={state.scenario === 'newPassport' ? 'Produktpass anlegen' : 'DPP-Pflicht prüfen'}
+            sub={
+              state.scenario !== 'newPassport'
+                ? 'Braucht dieses Produkt einen Produktpass?'
+                : runningStage === 'start' && awaitingInput
+                  ? 'Wartet auf Ihre Eingabe'
+                  : 'Template und Produkt wählen'
+            }
             icon={started ? 'circleCheck' : 'search'}
             selected={sel === 'start'}
             onSelect={onSelect}
@@ -195,6 +206,7 @@ export function WorkflowProgress({
               key={s.no}
               step={s}
               paused={paused}
+              awaitingInput={awaitingInput}
               runningStage={runningStage}
               selected={(s.stages as readonly StageId[]).includes(sel)}
               onSelect={onSelect}
@@ -213,7 +225,7 @@ export function WorkflowProgress({
         </ol>
       </div>
       <p className="sr-only" aria-live="polite">
-        {progressAnnouncement(steps, published, paused)}
+        {progressAnnouncement(steps, published, paused, awaitingInput)}
       </p>
     </section>
   );

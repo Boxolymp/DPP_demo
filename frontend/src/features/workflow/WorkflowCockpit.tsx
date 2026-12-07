@@ -11,19 +11,21 @@ import type { Scenario, StageId } from './types';
 
 const SCENARIOS: { id: Scenario; label: string }[] = [
   { id: 'happy', label: 'DPP Readiness' },
-  { id: 'missingData', label: 'Fehlende Daten' },
   { id: 'conflict', label: 'Fachlicher Konflikt' },
+  { id: 'newPassport', label: 'Neuen Produktpass anlegen' },
 ];
 
 export function WorkflowCockpit() {
-  const { state, control, togglePause, skip, select, setMode, reset } = useWorkflow('happy');
+  const { state, control, togglePause, skip, select, setMode, reset, confirm } = useWorkflow('happy');
   const { run, show } = state;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const ctl = controlView(state);
   const view = stageView(state, run.selectedStep);
   // Bereitstellungsoption ist nur wählbar, solange Share (Stufe 07) bereit, aber nicht gestartet ist.
   const modeOpen = stageView(state, '07').mode === 'ready';
-  const runningStage = show.phase === 'running' ? show.stage : null;
+  // Eine Stufe, die auf eine Aufgabe des Menschen wartet, gilt in der Fortschrittsliste als laufend.
+  const awaitingInput = show.phase === 'awaiting_input';
+  const runningStage = show.phase === 'running' || awaitingInput ? show.stage : null;
 
   // Einführung nur beim ersten Durchlauf je Seitenbesuch: Agenten- und Ergebnis-Spalte öffnen
   // erst, wenn dort tatsächlich etwas passiert, und bleiben danach offen (auch nach Reset/Szenario).
@@ -76,6 +78,7 @@ export function WorkflowCockpit() {
           >
             {ctl.kind === 'start' && <Icon name="play" size={18} />}
             {ctl.kind === 'busy' && <span className="wf-control__pulse" aria-hidden="true" />}
+            {ctl.kind === 'input' && <Icon name="user" size={17} />}
             {ctl.label}
             {ctl.kind === 'next' && <Icon name="arrow" size={17} />}
             {ctl.kind === 'done' && <Icon name="check" size={17} />}
@@ -106,19 +109,21 @@ export function WorkflowCockpit() {
       </div>
 
       <div className="wf-grid">
-        <WorkflowProgress state={run} runningStage={runningStage} paused={show.paused} onSelect={selectStep} />
+        <WorkflowProgress state={run} runningStage={runningStage} paused={show.paused} awaitingInput={awaitingInput} onSelect={selectStep} />
         <div className={`wf-slot${intro.agents ? ' is-shown' : ''}`}>
           {intro.agents ? (
             <DetailPanel key={`${run.runId}-${run.selectedStep}`} stage={run.selectedStep} run={run} view={view} />
           ) : (
             <IntroSlot no={2} icon="robot" title="Agenten bei der Arbeit">
-              Hier arbeiten die Agenten Schritt für Schritt, sobald der Workflow startet – Start über „Workflow starten“ oben rechts.
+              {run.scenario === 'newPassport'
+                ? 'Hier bereiten die Agenten jeden Schritt vor; an den markierten Stellen prüfen und bestätigen Sie selbst – Start über „Produktpass anlegen“ oben rechts.'
+                : 'Hier arbeiten die Agenten Schritt für Schritt, sobald der Workflow startet – Start über „Workflow starten“ oben rechts.'}
             </IntroSlot>
           )}
         </div>
         <div className={`wf-slot${intro.results ? ' is-shown' : ''}`}>
           {intro.results ? (
-            <ProductWorkspace stage={run.selectedStep} run={run} view={view} modeOpen={modeOpen} onMode={setMode} />
+            <ProductWorkspace stage={run.selectedStep} run={run} view={view} modeOpen={modeOpen} onMode={setMode} onConfirm={confirm} />
           ) : (
             <IntroSlot no={3} icon="clipboard" title="Ergebnisse">
               Hier erscheinen die Ergebnisse, sobald die ersten vorliegen.

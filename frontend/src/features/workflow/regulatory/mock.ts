@@ -1,6 +1,7 @@
-import { DEMO_PRODUCT } from '../fixtures';
-import { assessRegulatory, type RegulatoryInput, type Rule } from './model';
-import { todoViews } from './view';
+import { DEMO_PRODUCT, NEW_PRODUCT } from '../fixtures';
+import type { Scenario } from '../types';
+import { assessRegulatory, type Assessment, type RegulatoryInput, type Rule } from './model';
+import { todoViews, type TodoView } from './view';
 
 /**
  * Mock-Provider der regulatorischen Analyse (Stufe 01). Ausschließlich
@@ -262,3 +263,32 @@ export const REG_ASSESSMENT = assessRegulatory(REG_INPUT);
 
 /** Befunde und Kurzfassung je To-do (R01–R09) aus derselben Bewertung. */
 export const REG_TODO_VIEWS = todoViews(REG_ASSESSMENT);
+
+/**
+ * Folgeprodukt Battery X-300 (Szenario „Neuen Produktpass anlegen“): dasselbe Unternehmen,
+ * dieselben Rechtsquellen und Regeln – neu bewertet für Produkt, Chemie und Inverkehrbringen.
+ */
+export const REG_INPUT_NEW: RegulatoryInput = {
+  ...REG_INPUT,
+  product: {
+    ...REG_INPUT.product,
+    productId: NEW_PRODUCT.id,
+    name: NEW_PRODUCT.name,
+    revision: NEW_PRODUCT.revision,
+    objectType: NEW_PRODUCT.type,
+    dataAsOf: '2026-12-05',
+    capacityKWh: Number.parseFloat(NEW_PRODUCT.capacity),
+    chemistry: `Lithium-Eisenphosphat (${NEW_PRODUCT.chemistry})`,
+    plannedPlacementDate: '2027-06-01',
+  },
+  assessmentDate: '2026-12-07',
+};
+
+export const REG_ASSESSMENT_NEW = assessRegulatory(REG_INPUT_NEW);
+const REG_TODO_VIEWS_NEW = todoViews(REG_ASSESSMENT_NEW);
+
+/** Bewertung zum Szenario des Runs (X-300 nur in „Neuen Produktpass anlegen“). */
+export const assessmentFor = (scenario: Scenario): Assessment => (scenario === 'newPassport' ? REG_ASSESSMENT_NEW : REG_ASSESSMENT);
+
+export const regTodoViewsFor = (scenario: Scenario): Record<string, TodoView> =>
+  scenario === 'newPassport' ? REG_TODO_VIEWS_NEW : REG_TODO_VIEWS;

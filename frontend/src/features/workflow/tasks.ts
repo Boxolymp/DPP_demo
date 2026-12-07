@@ -1,10 +1,11 @@
 import type { AgentTask } from './types';
 
-export type TaskState = 'done' | 'running' | 'open';
+/** `input`: Aufgabe des Menschen, an der der Ablauf gerade hält. */
+export type TaskState = 'done' | 'running' | 'input' | 'open';
 
-/** Der arbeitende Agent: Besitzer der laufenden Aufgabe, sonst der zuletzt erledigten. */
+/** Der arbeitende Agent: Besitzer der laufenden bzw. wartenden Aufgabe, sonst der zuletzt erledigten. */
 export function workingAgent(tasks: AgentTask[], states: TaskState[]): string | null {
-  const running = states.indexOf('running');
+  const running = states.findIndex((st) => st === 'running' || st === 'input');
   if (running >= 0) return tasks[running].agent;
   const lastDone = states.lastIndexOf('done');
   return lastDone >= 0 ? tasks[lastDone].agent : null;

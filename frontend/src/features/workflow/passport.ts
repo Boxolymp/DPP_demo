@@ -1,12 +1,13 @@
 import type { IconName } from '../../components/ui/Icon';
 import { initWorkflow, workflowReducer } from './controller';
-import { DEMO_PRODUCT } from './fixtures';
+import { DEMO_PRODUCT, NEW_PRODUCT, productFor } from './fixtures';
 import { DATA_REQUIREMENTS, datasetFor } from './integration/mock';
 import type { ConsolidatedAttribute, DataRequirement } from './integration/model';
 import { fmtValue } from './integration/view';
-import { REG_ASSESSMENT } from './regulatory/mock';
+import { assessmentFor } from './regulatory/mock';
 import { fmtDate, ROLE_LABEL } from './regulatory/model';
-import type { WorkflowDemoState } from './types';
+import type { Scenario, WorkflowDemoState } from './types';
+import { defaultInput, USER_TASK_ORDER } from './userTasks';
 
 /**
  * Öffentliche Pass-Seite des im Workflow veröffentlichten Produkts (Ziel des QR-Codes).
@@ -15,14 +16,18 @@ import type { WorkflowDemoState } from './types';
  * Anforderungskategorie, Wirtschaftsakteur, Komponenten und eine Historie – ohne erfundene Daten.
  */
 
-export const PASSPORT_ID = DEMO_PRODUCT.id;
+/** Veröffentlichte Pässe: Kennung → Szenario, dessen Endzustand die Pass-Seite zeigt. */
+export const PASSPORTS: Readonly<Record<string, Scenario>> = {
+  [DEMO_PRODUCT.id]: 'happy',
+  [NEW_PRODUCT.id]: 'newPassport',
+};
 const PUBLIC_ACCESS = 'öffentlich';
 
 /** Relativer Pfad der Pass-Seite (ohne führenden Schrägstrich, für BASE_URL und URL-Auflösung). */
-export const passportPath = (id: string = PASSPORT_ID) => `passport/${encodeURIComponent(id)}`;
+export const passportPath = (id: string) => `passport/${encodeURIComponent(id)}`;
 
 /** Absolute URL für den QR-Code; `root` ist die öffentlich erreichbare Basisadresse des Demonstrators. */
-export function passportUrl(root: string, id: string = PASSPORT_ID): string {
+export function passportUrl(root: string, id: string): string {
   return new URL(passportPath(id), root.endsWith('/') ? root : `${root}/`).href;
 }
 
@@ -38,9 +43,15 @@ export function isLocalOnly(url: string): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
 }
 
-/** Endzustand des Happy Path: derselbe Datenstand, den das Cockpit nach der Veröffentlichung zeigt. */
-export function publishedRun(): WorkflowDemoState {
-  let run = initWorkflow('happy');
+/**
+ * Endzustand eines Szenarios: derselbe Datenstand, den das Cockpit nach der Veröffentlichung zeigt.
+ * Die manuell erfasste Angabe der X-300 ist nicht öffentlich und beeinflusst die Pass-Seite nicht.
+ */
+export function publishedRun(scenario: Scenario = 'happy'): WorkflowDemoState {
+  let run = initWorkflow(scenario);
+  if (scenario === 'newPassport') {
+    for (const task of USER_TASK_ORDER) run = workflowReducer(run, { type: 'confirm', task, input: defaultInput(task, run) });
+  }
   for (let guard = 0; guard < 20 && run.activeStep !== 'published'; guard++) run = workflowReducer(run, { type: 'advance' });
   return run;
 }
@@ -109,7 +120,8 @@ function publicValue(a: ConsolidatedAttribute, level: PassportLevel): PassportRo
 
 export function publicPassport(run: WorkflowDemoState = publishedRun()): PublicPassport {
   const d = datasetFor(run);
-  const requirements = new Map(REG_ASSESSMENT.requirements.map((r) => [r.id, r]));
+  const A = assessmentFor(run.scenario);
+  const requirements = new Map(A.requirements.map((r) => [r.id, r]));
   const granularity = new Map(DATA_REQUIREMENTS.map((r) => [r.id, r.granularity]));
   const attr = (target: string) => d.consolidatedAttributes.find((a) => a.targetAttribute === target);
   const value = (target: string) => {
@@ -129,7 +141,7 @@ export function publicPassport(run: WorkflowDemoState = publishedRun()): PublicP
   const sections: PassportSection[] = [...byCategory].map(([title, rows]) => ({ id: slug(title), title, icon: CATEGORY_ICON[title] ?? 'doc', rows }));
 
   // 2. Wirtschaftsakteur (Herstellerangaben sind öffentlich)
-  const c = REG_ASSESSMENT.companyContext;
+  const c = A.companyContext;
   sections.push({
     id: 'wirtschaftsakteur',
     title: 'Wirtschaftsakteur',
@@ -159,7 +171,7 @@ export function publicPassport(run: WorkflowDemoState = publishedRun()): PublicP
   }
 
   // 4. Historie – nur Ereignisse, die der Datenbestand belegt; Daten nur, wo vorhanden
-  const p = REG_ASSESSMENT.productContext;
+  const p = A.productContext;
   const plant = value('battery.manufacturingPlace');
   const order = value('battery.manufacturingDate');
   const history: PassportEvent[] = [];
@@ -168,8 +180,8 @@ export function publicPassport(run: WorkflowDemoState = publishedRun()): PublicP
       id: 'placement',
       title: 'Inverkehrbringen (geplant)',
       when: fmtDate(p.plannedPlacementDate),
-      lines: [c.name, `Markt: ${REG_ASSESSMENT.marketContext.market}`],
-      data: { event: 'placingOnMarket', status: 'planned', date: p.plannedPlacementDate, productId: run.product.id, operator: c.companyId, market: REG_ASSESSMENT.marketContext.market },
+      lines: [c.name, `Markt: ${A.marketContext.market}`],
+      data: { event: 'placingOnMarket', status: 'planned', date: p.plannedPlacementDate, productId: run.product.id, operator: c.companyId, market: A.marketContext.market },
     });
   }
   history.push({
@@ -191,7 +203,7 @@ export function publicPassport(run: WorkflowDemoState = publishedRun()): PublicP
     description: [p.chemistry, run.product.group].filter(Boolean).join(' · '),
     group: run.product.group,
     revision: run.product.revision,
-    image: DEMO_PRODUCT.image,
+    image: productFor(run.scenario).image,
     dppVersion: run.dppVersion,
     identifiers: [
       { label: 'Produkt-ID', value: run.product.id },

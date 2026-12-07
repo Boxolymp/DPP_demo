@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { cockpitReducer, delayOf, initCockpit } from './presentation';
-import type { PublishingMode, Scenario, StageId } from './types';
+import type { PublishingMode, Scenario, StageId, TaskInput, UserTaskId } from './types';
 
 /**
  * Bindet Präsentationssteuerung und Prozesslogik an React. Es ist immer
@@ -38,6 +38,7 @@ export function useWorkflow(scenario: Scenario = 'happy') {
   const select = useCallback((stage: StageId) => dispatch({ type: 'select', stage }), []);
   const setMode = useCallback((mode: PublishingMode) => dispatch({ type: 'setMode', mode }), []);
   const reset = useCallback((next?: Scenario) => dispatch({ type: 'reset', scenario: next }), []);
+  const confirm = useCallback((task: UserTaskId, input?: TaskInput) => dispatch({ type: 'confirm', task, input }), []);
 
-  return { state, control, togglePause, skip, select, setMode, reset };
+  return { state, control, togglePause, skip, select, setMode, reset, confirm };
 }

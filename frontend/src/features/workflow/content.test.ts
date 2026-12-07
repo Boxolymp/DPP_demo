@@ -1,11 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor, STEP_DETAIL, USER_TASKS } from './fixtures';
+import type { StageId, StepDetail } from './types';
 import { REG_TODO_VIEWS } from './regulatory/mock';
 import { RESULT_BLOCKS } from './regulatory/view';
 import { usedSources, workingAgent, type TaskState } from './tasks';
 
+const NEW_PASSPORT_DETAILS: [string, StepDetail][] = (Object.keys(STEP_DETAIL) as StageId[]).flatMap((stage): [string, StepDetail][] =>
+  stage === '02'
+    ? [
+        [`newPassport ${stage} (Nachforderung)`, detailFor({ scenario: 'newPassport', openGaps: 2 }, stage)],
+        [`newPassport ${stage} (Übernahme)`, detailFor({ scenario: 'newPassport', openGaps: 0 }, stage)],
+      ]
+    : [[`newPassport ${stage}`, detailFor({ scenario: 'newPassport', openGaps: 0 }, stage)]],
+);
+
+describe('Szenario „Neuen Produktpass anlegen“ – Aufgaben des Menschen', () => {
+  it('jede Aufgabe steht genau einmal im Ablauf und gehört dem Menschen', () => {
+    const rows = NEW_PASSPORT_DETAILS.flatMap(([, d]) => d.tasks.filter((t) => t.userTask));
+    expect(rows.map((t) => t.userTask).sort()).toEqual(Object.keys(USER_TASKS).sort());
+    for (const [, d] of NEW_PASSPORT_DETAILS) {
+      for (const t of d.tasks.filter((x) => x.userTask)) expect(d.workers.find((w) => w.id === t.agent)?.kind).toBe('human');
+    }
+  });
+
+  it('andere Szenarien enthalten keine Aufgaben des Menschen', () => {
+    for (const d of Object.values(STEP_DETAIL)) expect(d.tasks.some((t) => t.userTask)).toBe(false);
+  });
+});
+
 describe('Hub-Inhalte je Schritt', () => {
-  for (const [stage, d] of Object.entries(STEP_DETAIL)) {
+  for (const [stage, d] of [...Object.entries(STEP_DETAIL), ...NEW_PASSPORT_DETAILS] as [string, StepDetail][]) {
     it(`${stage}: Aufgaben gehören zu vorhandenen Agenten und nutzen vorhandene Daten`, () => {
       const workerIds = new Set(d.workers.map((w) => w.id));
       expect(workerIds.size).toBe(d.workers.length);

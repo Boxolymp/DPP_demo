@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor } from './fixtures';
 import { datasetFor, NOT_CONNECTED } from './integration/mock';
 import { ACQUISITION_LABEL, COVERAGE_LABEL, COVERAGE_ORDER, type ConsolidatedDataset, type SourceId } from './integration/model';
 import {
@@ -14,7 +14,6 @@ import {
   type IntegrationBlockId,
 } from './integration/view';
 import type { StageView } from './presentation';
-import { REG_ASSESSMENT as A } from './regulatory/mock';
 import { Amp, Chip, doneChecker, KV, Lead, Question, ResultColumn, Verdict } from './ResultColumn';
 import type { WorkflowDemoState } from './types';
 
@@ -30,7 +29,7 @@ import type { WorkflowDemoState } from './types';
 type Done = (id: string) => boolean;
 type DS = ConsolidatedDataset;
 
-function MappingBlock({ d, done }: { d: DS; done: Done }) {
+function MappingBlock({ d, done, productName }: { d: DS; done: Done; productName: string }) {
   const attrs = d.consolidatedAttributes;
   const withoutSource = attrs.filter((x) => !x.sourceId).length;
   const summary = done('D03') ? (
@@ -47,7 +46,7 @@ function MappingBlock({ d, done }: { d: DS; done: Done }) {
     <Question summary={summary}>
       <KV
         rows={[
-          { label: 'Produkt', value: `${A.productContext.name} · ${d.productId} · ${d.productRevision}` },
+          { label: 'Produkt', value: `${productName} · ${d.productId} · ${d.productRevision}` },
           { label: 'Unternehmen', value: d.companyId },
           { label: 'Katalog', value: `${d.catalogId} · ${d.catalogVersion}` },
           { label: 'Datenanforderungen', value: `${attrs.length} im Umfang · ${d.separate.length} Katalogpunkte separat` },
@@ -403,9 +402,9 @@ const EMPTY_TEXT: Record<StageView['mode'], string> = {
 
 export function IntegrationResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
   const d = datasetFor(run);
-  const done = doneChecker(STEP_DETAIL['02'].tasks, view);
+  const done = doneChecker(detailFor(run, '02').tasks, view);
   const content: Record<IntegrationBlockId, ReactNode> = {
-    mapping: <MappingBlock d={d} done={done} />,
+    mapping: <MappingBlock d={d} done={done} productName={run.product.name} />,
     systems: <SystemsBlock d={d} />,
     extracted: <ExtractedBlock d={d} done={done} />,
     pcf: <PcfBlock d={d} />,

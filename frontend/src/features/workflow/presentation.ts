@@ -1,15 +1,17 @@
 import { initWorkflow, workflowReducer } from './controller';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor } from './fixtures';
 import { stageReached } from './graph';
 import { integrationViewsFor } from './integration/mock';
 import { createViewsFor } from './create';
 import { trustViewsFor } from './quality';
+import { requestViewsFor } from './request';
 import { shareViewsFor } from './share';
-import { REG_TODO_VIEWS } from './regulatory/mock';
+import { regTodoViewsFor } from './regulatory/mock';
 import type { TodoView } from './regulatory/view';
 import type { TaskState } from './tasks';
 import { TIMING } from './timing';
-import type { AgentTask, PublishingMode, Scenario, StageId, WorkflowDemoState } from './types';
+import type { AgentTask, PublishingMode, Scenario, StageId, TaskInput, UserTaskId, WorkflowDemoState } from './types';
+import { defaultInput, isOpenUserTask, setupViewsFor, userTaskViewsFor } from './userTasks';
 
 /**
  * Präsentationssteuerung des moderierten Workflows. Getrennt von der
@@ -21,18 +23,22 @@ import type { AgentTask, PublishingMode, Scenario, StageId, WorkflowDemoState } 
  * - Nach dem letzten To-do schaltet der fachliche Controller weiter, und die
  *   Steuerung wartet ohne Zeitlimit auf den nächsten Klick.
  *
+ * - Szenario „Neuen Produktpass anlegen“: Erreicht der Ablauf eine Aufgabe des Menschen
+ *   (`userTask`), hält er ohne Timer an (`awaiting_input`), bis sie bestätigt ist; danach
+ *   läuft die Stufe weiter.
+ *
  * Jeder Takt ist ein `tick` mit `runId` und `seq`; veraltete Takte (nach
  * Reset, Szenariowechsel oder doppelt geplant) werden ignoriert.
  */
 
-export type ShowPhase = 'idle' | 'running' | 'awaiting_next' | 'completed';
+export type ShowPhase = 'idle' | 'running' | 'awaiting_input' | 'awaiting_next' | 'completed';
 export type Beat = 'enter' | 'todo' | 'exit';
 
 export interface Presentation {
   phase: ShowPhase;
   /** Präsentierte bzw. zuletzt präsentierte Stufe. */
   stage: StageId | null;
-  /** Index des aktiven To-dos. */
+  /** Index des aktiven To-dos (bzw. der offenen Aufgabe des Menschen). */
   todo: number;
   beat: Beat;
   seq: number;
@@ -52,7 +58,8 @@ export type CockpitAction =
   | { type: 'skip' }
   | { type: 'reset'; scenario?: Scenario }
   | { type: 'select'; stage: StageId }
-  | { type: 'setMode'; mode: PublishingMode };
+  | { type: 'setMode'; mode: PublishingMode }
+  | { type: 'confirm'; task: UserTaskId; input?: TaskInput };
 
 const ADVANCE = { type: 'advance' } as const;
 
@@ -63,11 +70,37 @@ export function initCockpit(scenario: Scenario = 'happy'): CockpitState {
   };
 }
 
-/** Detailbefunde eines To-dos (Stufe 01: R01–R09, 02: D01–D12, 04: Q01–Q07, 05: K01–K05, 06: C01–C05, 07: S01–S06; je nach Datenstand des Runs). */
+/**
+ * Detailbefunde eines To-dos (Stufe 00 im neuen Pass: P01–P04, Stufe 01: R01–R09, 02: D01–D12, 03: N01–N07, 04: Q01–Q07,
+ * 05: K01–K05, 06: C01–C05, 07: S01–S06, Aufgaben des Menschen: U01–U09; je nach Datenstand des Runs).
+ */
 export function todoDetails(task: AgentTask, run: WorkflowDemoState): TodoView | undefined {
   if (!task.id) return undefined;
-  return REG_TODO_VIEWS[task.id] ?? integrationViewsFor(run)[task.id] ?? trustViewsFor(run)[task.id] ?? createViewsFor(run)[task.id] ?? shareViewsFor(run)[task.id];
+  const id = task.id;
+  switch (id[0]) {
+    case 'P':
+      return setupViewsFor(run)[id];
+    case 'R':
+      return regTodoViewsFor(run.scenario)[id];
+    case 'D':
+      return integrationViewsFor(run)[id];
+    case 'N':
+      return requestViewsFor(run)[id];
+    case 'Q':
+    case 'K':
+      return trustViewsFor(run)[id];
+    case 'C':
+      return createViewsFor(run)[id];
+    case 'S':
+      return shareViewsFor(run)[id];
+    case 'U':
+      return userTaskViewsFor(run)[id];
+    default:
+      return undefined;
+  }
 }
+
+const tasksOf = (s: CockpitState, stage: StageId) => detailFor(s.run, stage).tasks;
 
 /**
  * Volle Dauer des aktuellen Takts; null = kein Timer (Leerlauf, wartet auf
@@ -87,9 +120,11 @@ export function delayOf({ show }: CockpitState): number | null {
 }
 
 function start(s: CockpitState): CockpitState {
-  if (s.show.phase === 'running' || s.show.phase === 'completed') return s;
+  // Nur aus dem Leerlauf bzw. beim Warten auf den nächsten Klick; nie während einer offenen Aufgabe.
+  if (s.show.phase !== 'idle' && s.show.phase !== 'awaiting_next') return s;
   let run = s.run;
-  if (run.activeStep === 'start') run = workflowReducer(run, ADVANCE); // DPP-Prozess auslösen → Stufe 01
+  // DPP-Prozess auslösen → Stufe 01. Beim neuen Pass ist Schritt 00 eine eigene Stufe (Ausgangsbasis wählen).
+  if (run.activeStep === 'start' && run.scenario !== 'newPassport') run = workflowReducer(run, ADVANCE);
   if (run.activeStep === 'published') return s;
   const stage = run.activeStep;
   return {
@@ -98,21 +133,33 @@ function start(s: CockpitState): CockpitState {
   };
 }
 
+/**
+ * Weiter zum To-do `idx` der laufenden Stufe: nach dem letzten folgt der Stufenabschluss; eine
+ * offene Aufgabe des Menschen hält den Ablauf an und holt ihre Stufe in den Blick.
+ */
+function proceed(s: CockpitState, idx: number, seq: number): CockpitState {
+  const stage = s.show.stage as StageId;
+  const tasks = tasksOf(s, stage);
+  if (idx >= tasks.length) return { ...s, show: { ...s.show, seq, phase: 'running', beat: 'exit' } };
+  if (isOpenUserTask(tasks[idx], s.run)) {
+    return { run: { ...s.run, selectedStep: stage }, show: { ...s.show, seq, phase: 'awaiting_input', beat: 'todo', todo: idx } };
+  }
+  return { ...s, show: { ...s.show, seq, phase: 'running', beat: 'todo', todo: idx } };
+}
+
 function tick(s: CockpitState): CockpitState {
   const { show } = s;
-  const stage = show.stage as StageId;
-  const count = STEP_DETAIL[stage].tasks.length;
   const seq = show.seq + 1;
   switch (show.beat) {
     case 'enter':
-      return { ...s, show: { ...show, seq, beat: count > 0 ? 'todo' : 'exit', todo: 0 } };
+      return proceed(s, 0, seq);
     case 'todo':
       // Nächstes To-do schließt direkt an; nach dem letzten folgt der Stufenabschluss.
-      if (show.todo < count - 1) return { ...s, show: { ...show, seq, todo: show.todo + 1 } };
-      return { ...s, show: { ...show, seq, beat: 'exit' } };
+      return proceed(s, show.todo + 1, seq);
     case 'exit': {
       // Fachlicher Abschluss der Stufe; die Ansicht bleibt beim Betrachteten
       // (nach der letzten Stufe: finale DPP-Ansicht).
+      const stage = show.stage as StageId;
       const viewed = s.run.selectedStep;
       const run = workflowReducer(s.run, ADVANCE);
       const completed = run.activeStep === 'published';
@@ -132,11 +179,32 @@ function tick(s: CockpitState): CockpitState {
 function skip(s: CockpitState): CockpitState {
   let cur: CockpitState = { ...s, show: { ...s.show, paused: false } };
   for (let guard = 0; guard < 5000 && cur.show.phase !== 'completed'; guard++) {
-    const next = cur.show.phase === 'running' ? tick(cur) : start(cur);
+    const next =
+      cur.show.phase === 'running' ? tick(cur) : cur.show.phase === 'awaiting_input' ? confirmDefault(cur) : start(cur);
     if (next === cur) break;
     cur = next;
   }
   return { ...cur, run: { ...cur.run, selectedStep: '01' } };
+}
+
+/** Offene Aufgabe des Menschen, an der der Ablauf gerade hält. */
+export function openTask(s: CockpitState): (AgentTask & { userTask: UserTaskId }) | undefined {
+  if (s.show.phase !== 'awaiting_input' || !s.show.stage) return undefined;
+  const task = tasksOf(s, s.show.stage)[s.show.todo];
+  return isOpenUserTask(task, s.run) ? task : undefined;
+}
+
+/** Bestätigt die offene Aufgabe und setzt die Stufe fort (nächstes To-do bzw. Abschluss). */
+function confirm(s: CockpitState, task: UserTaskId, input?: TaskInput): CockpitState {
+  if (openTask(s)?.userTask !== task) return s;
+  const run = workflowReducer(s.run, { type: 'confirm', task, input });
+  return proceed({ ...s, run }, s.show.todo + 1, s.show.seq + 1);
+}
+
+/** „Überspringen“: offene Aufgabe mit den Vorgaben bestätigen. */
+function confirmDefault(s: CockpitState): CockpitState {
+  const task = openTask(s)?.userTask;
+  return task ? confirm(s, task, defaultInput(task, s.run)) : s;
 }
 
 export function cockpitReducer(s: CockpitState, action: CockpitAction): CockpitState {
@@ -160,8 +228,10 @@ export function cockpitReducer(s: CockpitState, action: CockpitAction): CockpitS
     }
     case 'setMode':
       // Bereitstellungsoption nur vor dem Start von Stufe 07 wählbar.
-      if (s.run.activeStep !== '07' || s.show.phase === 'running') return s;
+      if (s.run.activeStep !== '07' || s.show.phase === 'running' || s.show.phase === 'awaiting_input') return s;
       return { ...s, run: workflowReducer(s.run, action) };
+    case 'confirm':
+      return confirm(s, action.task, action.input);
     default:
       return s;
   }
@@ -180,10 +250,14 @@ export interface StageView {
 }
 
 export function stageView(s: CockpitState, stage: StageId): StageView {
-  const tasks = STEP_DETAIL[stage].tasks;
+  const tasks = tasksOf(s, stage);
   const { show, run } = s;
   const all = (st: TaskState) => tasks.map(() => st);
   const base = { running: -1 };
+  if (show.phase === 'awaiting_input' && show.stage === stage) {
+    const states = tasks.map((_, i): TaskState => (i < show.todo ? 'done' : i === show.todo ? 'input' : 'open'));
+    return { ...base, mode: 'live', states };
+  }
   if (show.phase === 'running' && show.stage === stage) {
     const states = tasks.map((_, i): TaskState => {
       if (i < show.todo) return 'done';
@@ -214,14 +288,16 @@ export function introProgress({ show }: CockpitState): { agents: boolean; result
 export interface ControlView {
   label: string;
   disabled: boolean;
-  kind: 'start' | 'next' | 'busy' | 'paused' | 'done';
+  kind: 'start' | 'next' | 'busy' | 'paused' | 'input' | 'done';
 }
 
 /** Beschriftung und Zustand des zentralen Workflow-Buttons. */
 export function controlView(s: CockpitState): ControlView {
   switch (s.show.phase) {
     case 'idle':
-      return { label: 'Workflow starten', disabled: false, kind: 'start' };
+      return { label: s.run.scenario === 'newPassport' ? 'Produktpass anlegen' : 'Workflow starten', disabled: false, kind: 'start' };
+    case 'awaiting_input':
+      return { label: 'Wartet auf Ihre Eingabe', disabled: true, kind: 'input' };
     case 'running':
       return s.show.paused
         ? { label: 'Pausiert', disabled: true, kind: 'paused' }

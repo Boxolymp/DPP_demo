@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { STEP_DETAIL } from './fixtures';
+import { detailFor, STEP_DETAIL } from './fixtures';
 import { datasetFor } from './integration/mock';
 import { COVERAGE_LABEL, COVERAGE_ORDER } from './integration/model';
 import { COVERAGE_LIGHT, coverageText, fmtValue, PCF_STATUS_LABEL } from './integration/view';
@@ -47,7 +47,7 @@ const EMPTY_TEXT: Record<StageView['mode'], string> = {
 };
 
 function QualityResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
-  const done = doneChecker(STEP_DETAIL['04'].tasks, view);
+  const done = doneChecker(detailFor(run, '04').tasks, view);
   const d = datasetFor(run);
   const views = trustViewsFor(run);
   const attrs = d.consolidatedAttributes;
@@ -201,7 +201,7 @@ function QualityResult({ run, view }: { run: WorkflowDemoState; view: StageView 
 }
 
 function ExceptionResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
-  const done = doneChecker(STEP_DETAIL['05'].tasks, view);
+  const done = doneChecker(detailFor(run, '05').tasks, view);
   const views = trustViewsFor(run);
   const deviation = views.K01?.findings.find((f) => f.label === 'Abweichung')?.value;
   const decided = views.K04?.findings.find((f) => f.label === 'Festgelegter Wert')?.value;

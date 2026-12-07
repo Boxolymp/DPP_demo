@@ -27,6 +27,13 @@ describe('Untereinträge der Bereiche', () => {
     expect(topLevelItemOf(items, 'erp')?.id).toBe('erp');
   });
 
+  it('Open DPP öffnet in einem neuen Tab (Login bleibt dort erhalten), nicht eingebettet', () => {
+    const platforms = AREAS.find((a) => a.id === 'data-platforms')!;
+    const openDpp = (platforms.items as readonly AreaItem[]).find((i) => i.id === 'open-dpp')!;
+    expect(externalLinkProps(openDpp)).toMatchObject({ href: 'https://cloud.open-dpp.de', target: '_blank' });
+    expect('embedUrl' in platforms).toBe(false);
+  });
+
   it('Eintrags-IDs sind je Bereich eindeutig (Auswahl per ?item=)', () => {
     for (const area of AREAS) {
       const ids = flatAreaItems(area.items as readonly AreaItem[]).map((i) => i.id);

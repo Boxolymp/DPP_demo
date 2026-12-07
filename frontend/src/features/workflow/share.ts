@@ -54,7 +54,7 @@ export function shareViewsFor(run: WorkflowDemoState): Record<string, TodoView> 
       summary: `EU DPP Registry: ${channelText(CHANNELS[0], run.publishing.registry)}`,
     },
     S04: {
-      findings: [channel(run, 'hosting'), channel(run, 'carrier'), { label: 'Pfad der Pass-Seite', value: `/${passportPath()}` }],
+      findings: [channel(run, 'hosting'), channel(run, 'carrier'), { label: 'Pfad der Pass-Seite', value: `/${passportPath(run.product.id)}` }],
       summary: `DPP Service: ${channelText(CHANNELS[1], run.publishing.hosting)} · QR-Code: ${channelText(CHANNELS[2], run.publishing.carrier)}`,
     },
     S05: {
