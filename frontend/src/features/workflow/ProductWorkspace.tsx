@@ -5,23 +5,12 @@ import { IntegrationResult } from './IntegrationResult';
 import { Rows } from './parts';
 import type { StageView } from './presentation';
 import { PublishedTab } from './PublishedWorkspace';
-import { isPublished, MODE_LABEL, publishingRows } from './publishing';
+import { CreateResult } from './CreateResult';
 import { RegulatoryResult } from './RegulatoryResult';
-import type { PublishingMode, StageId, StepWorkspace, WorkflowDemoState } from './types';
+import { ShareResult } from './ShareResult';
+import { TrustResult } from './TrustResult';
+import type { PublishingMode, StageId, WorkflowDemoState } from './types';
 import { PanelNo } from './IntroSlot';
-
-/** Schritt 07 leitet Status und Kopfzeile aus dem Run ab (nie vorab "registriert"). */
-function stepView(stage: StageId, state: WorkflowDemoState): Pick<StepWorkspace, 'rows' | 'headline'> {
-  const ws = STEP_WORKSPACE[stage];
-  if (stage !== '07') return ws;
-  const mode = MODE_LABEL[state.publishing.mode];
-  return {
-    rows: publishingRows(state),
-    headline: isPublished(state)
-      ? { text: 'DPP bereitgestellt', sub: `Bereitstellungsmodell: ${mode} · DPP v${state.dppVersion}`, tone: 'ok' }
-      : { text: 'Bereitstellung vorbereitet', sub: `Bereitstellungsmodell: ${mode} · noch nicht veröffentlicht`, tone: 'info' },
-  };
-}
 
 const PENDING_TEXT: Record<StageView['mode'], string> = {
   preview: 'Vorschau – Ergebnisse liegen erst nach Ausführung dieses Schritts vor.',
@@ -34,11 +23,14 @@ export function ProductWorkspace({
   stage,
   run,
   view,
+  modeOpen,
   onMode,
 }: {
   stage: StageId;
   run: WorkflowDemoState;
   view: StageView;
+  /** Bereitstellungsoption wählbar (Share bereit, nicht gestartet). */
+  modeOpen: boolean;
   onMode: (m: PublishingMode) => void;
 }) {
   const ws = STEP_WORKSPACE[stage];
@@ -49,15 +41,14 @@ export function ProductWorkspace({
   const endView = stage === 'published';
   // Ergebnisse erst nach Abschluss der Stufe (keine vorweggenommenen Befunde).
   const visible = stage === 'start' || view.mode === 'done';
-  const sv = stepView(stage, run);
-  const rows = visible ? sv.rows : sv.rows.map((r) => ({ label: r.label, value: 'ausstehend', tone: 'neutral' as const }));
-  const headline = visible ? sv.headline : undefined;
+  const rows = visible ? ws.rows : ws.rows.map((r) => ({ label: r.label, value: 'ausstehend', tone: 'neutral' as const }));
+  const headline = visible ? ws.headline : undefined;
 
   return (
     <section className="wf-panel wf-panel--workspace" aria-label={ws.title}>
       <header className="wf-panel__head">
         <PanelNo no={3} />
-        <span className="wf-panel__hicon"><Icon name={stage === '01' ? 'scale' : stage === '02' ? 'database' : 'box'} size={18} /></span>
+        <span className="wf-panel__hicon"><Icon name={stage === '01' ? 'scale' : stage === '02' ? 'database' : stage === '04' ? 'shield' : stage === '05' ? 'users' : stage === '07' ? 'globe' : 'box'} size={18} /></span>
         <h2>{ws.title}</h2>
         <span className="wf-panel__context">{run.product.name}</span>
       </header>
@@ -66,6 +57,12 @@ export function ProductWorkspace({
         <RegulatoryResult run={run} view={view} />
       ) : stage === '02' ? (
         <IntegrationResult run={run} view={view} />
+      ) : stage === '04' || stage === '05' ? (
+        <TrustResult stage={stage} run={run} view={view} />
+      ) : stage === '06' ? (
+        <CreateResult run={run} view={view} modeOpen={modeOpen} onMode={onMode} />
+      ) : stage === '07' ? (
+        <ShareResult run={run} view={view} modeOpen={modeOpen} onMode={onMode} />
       ) : (
         <div className="wf-ws">
           {!endView && (
@@ -140,23 +137,6 @@ export function ProductWorkspace({
                     <h3 className="wf-ws__group wf-ws__group--warn">{ws.attentionTitle}</h3>
                     <Rows rows={ws.attention} />
                   </>
-                )}
-
-                {stage === '07' && (
-                  <fieldset className="wf-mode" disabled={view.mode !== 'ready'}>
-                    <legend>Bereitstellungsoption (konfiguriert)</legend>
-                    {(['buy', 'make'] as PublishingMode[]).map((m) => (
-                      <label key={m} className={`wf-mode__opt${run.publishing.mode === m ? ' is-active' : ''}`}>
-                        <input
-                          type="radio"
-                          name="wf-mode"
-                          checked={run.publishing.mode === m}
-                          onChange={() => onMode(m)}
-                        />
-                        {m === 'buy' ? 'BUY – DPP-Provider (Lizenz, gehostet)' : 'MAKE – Open Source (self-hosted)'}
-                      </label>
-                    ))}
-                  </fieldset>
                 )}
 
                 {visible && ws.note && <p className="wf-ws__note">{ws.note}</p>}

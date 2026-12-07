@@ -2,7 +2,9 @@ import { initWorkflow, workflowReducer } from './controller';
 import { STEP_DETAIL } from './fixtures';
 import { stageReached } from './graph';
 import { integrationViewsFor } from './integration/mock';
+import { createViewsFor } from './create';
 import { trustViewsFor } from './quality';
+import { shareViewsFor } from './share';
 import { REG_TODO_VIEWS } from './regulatory/mock';
 import type { TodoView } from './regulatory/view';
 import type { TaskState } from './tasks';
@@ -61,10 +63,10 @@ export function initCockpit(scenario: Scenario = 'happy'): CockpitState {
   };
 }
 
-/** Detailbefunde eines To-dos (Stufe 01: R01–R09, 02: D01–D12, 04: Q01–Q07, 05: K01–K05; je nach Datenstand des Runs). */
+/** Detailbefunde eines To-dos (Stufe 01: R01–R09, 02: D01–D12, 04: Q01–Q07, 05: K01–K05, 06: C01–C05, 07: S01–S06; je nach Datenstand des Runs). */
 export function todoDetails(task: AgentTask, run: WorkflowDemoState): TodoView | undefined {
   if (!task.id) return undefined;
-  return REG_TODO_VIEWS[task.id] ?? integrationViewsFor(run)[task.id] ?? trustViewsFor(run)[task.id];
+  return REG_TODO_VIEWS[task.id] ?? integrationViewsFor(run)[task.id] ?? trustViewsFor(run)[task.id] ?? createViewsFor(run)[task.id] ?? shareViewsFor(run)[task.id];
 }
 
 /**

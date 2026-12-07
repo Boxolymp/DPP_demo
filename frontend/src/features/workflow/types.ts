@@ -12,6 +12,16 @@ export type ChannelStatus = 'pending' | 'running' | 'success' | 'failed' | 'notC
 /** Ton für Status-Chips; getrennt vom FieldStatus der Fachseiten. */
 export type CockpitTone = 'ok' | 'warn' | 'open' | 'info' | 'neutral' | 'active';
 
+/** Ampel der Ergebnisspalten; Bedeutung je Schritt (Understand: Betroffenheit, Connect: Datenstatus). */
+export type Light = 'red' | 'yellow' | 'grey' | 'green';
+
+/** Kennzahl „Was dieser Schritt liefert“ oben in der Ergebnisspalte (erst nach Abschluss der Stufe). */
+export interface Highlight {
+  value: string;
+  label: string;
+  light?: Light;
+}
+
 export interface WorkflowEvent {
   id: string;
   step: StageId;

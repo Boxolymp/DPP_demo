@@ -5,7 +5,7 @@ import { assessRegulatory } from '../regulatory/model';
 import { REG_ASSESSMENT, REG_INPUT } from '../regulatory/mock';
 import { DATASET_FULL, DATASET_GAPS, datasetFor, integrationInput, VIEWS_FULL } from './mock';
 import { consolidate, countCoverage, COVERAGE_ORDER } from './model';
-import { INTEGRATION_BLOCKS } from './view';
+import { COVERAGE_LIGHT, handoverVerdict, INTEGRATION_BLOCKS } from './view';
 
 const attr = (label: string, d = DATASET_FULL) => d.consolidatedAttributes.find((a) => a.label === label)!;
 
@@ -139,5 +139,25 @@ describe('Szenario „Fehlende Daten“', () => {
     expect(datasetFor(run).handover).toBe('blocked');
     expect(datasetFor({ ...run, openGaps: 0 }).handover).toBe('ready_for_validation');
     expect(datasetFor(run).runId).toBe(run.runId);
+  });
+});
+
+describe('Ergebnisspalte Connect – Fazit zur Übergabe', () => {
+  it('vollständiger Datenstand: Ja, offene Punkte werden mitgegeben, keiner blockiert', () => {
+    const v = handoverVerdict(DATASET_FULL);
+    expect(v).toMatchObject({ answer: 'Ja', light: 'green', blocking: [] });
+    expect(v.open).toBe(DATASET_FULL.openIssues.length);
+    expect(v.statement).toContain(DATASET_FULL.datasetVersion);
+  });
+
+  it('Szenario „Fehlende Daten“: Nein mit den blockierenden Angaben', () => {
+    const v = handoverVerdict(DATASET_GAPS);
+    expect(v).toMatchObject({ answer: 'Nein', light: 'red' });
+    expect(v.blocking.length).toBe(DATASET_GAPS.openIssues.filter((i) => i.blocking).length);
+    expect(v.blocking.length).toBeGreaterThan(0);
+  });
+
+  it('Datenstatus-Ampel: vorhanden grün, nicht gefunden rot', () => {
+    expect(COVERAGE_LIGHT).toMatchObject({ available: 'green', not_found: 'red', conflicting: 'yellow', external_request: 'yellow', calculation_required: 'grey' });
   });
 });

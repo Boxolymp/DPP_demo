@@ -27,7 +27,7 @@ export const DEMO_PRODUCT = {
  */
 export const STEP_DETAIL: Record<StageId, StepDetail> = {
   start: {
-    title: 'DPP-Prozess ausgelöst',
+    title: 'DPP-Pflicht prüfen',
     icon: 'bolt',
     headTone: 'active',
     hubTitle: 'Workflowmanagement',
@@ -202,11 +202,11 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { id: 'templates', label: 'DPP-Submodellvorlagen', sublabel: 'AAS / IDTA', icon: 'layers', badge: 'v03' },
     ],
     tasks: [
-      { agent: 'template', text: 'Template auswählen:', bold: 'DPP & Domäne Batterie', sources: ['templates'], tag: 'IDTA', tagTone: 'info' },
-      { agent: 'mapping', text: 'Attribute auf AAS-Submodelle abbilden', sources: ['foundation'] },
-      { agent: 'template', text: 'Semantic IDs aus freigegebener Vorlage übernehmen', sources: ['templates'] },
-      { agent: 'builder', text: 'AAS-Submodelle erzeugen:', bold: 'Product, Material, PCF, EoL', sources: ['foundation'], tag: 'AAS', tagTone: 'active' },
-      { agent: 'validator', text: 'Schema validieren (AAS / IDTA, DPP-Anforderungen)', sources: ['catalog', 'templates'], tag: 'Schema', tagTone: 'ok' },
+      { id: 'C01', agent: 'template', text: 'Template auswählen:', bold: 'Batteriepass nach IDTA 02035', sources: ['templates'], tag: 'IDTA', tagTone: 'info' },
+      { id: 'C02', agent: 'mapping', text: 'Attribute auf AAS-Teilmodelle abbilden', sources: ['foundation'] },
+      { id: 'C03', agent: 'template', text: 'Semantic IDs aus freigegebener Vorlage übernehmen', sources: ['templates'] },
+      { id: 'C04', agent: 'builder', text: 'AAS-Teilmodelle erzeugen und befüllen', sources: ['foundation'], tag: 'AAS', tagTone: 'active' },
+      { id: 'C05', agent: 'validator', text: 'Struktur prüfen (AAS / IDTA 02035, DPP-Anforderungen)', sources: ['catalog', 'templates'], tag: 'Struktur', tagTone: 'ok' },
     ],
     resultCards: [
       { label: 'EU Registry', sublabel: 'Kennung registrieren', icon: 'globe', tone: 'warn', badge: 'Pflicht' },
@@ -237,12 +237,12 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { id: 'dataspace', label: 'Datenraum (Catena-X)', sublabel: 'B2B-Kanal', icon: 'link', badge: 'Optional' },
     ],
     tasks: [
-      { agent: 'hosting', text: 'DPP an gewählte Bereitstellungslösung übergeben', sources: ['service'], tag: 'Publishing', tagTone: 'active' },
-      { agent: 'validator', text: 'AAS-Struktur und Datenmodell validieren', tag: 'AAS / IDTA', tagTone: 'info' },
-      { agent: 'registry', text: 'Registrierung bei der EU DPP Registry durchführen', sources: ['registry'], tag: 'EU Registry', tagTone: 'ok' },
-      { agent: 'hosting', text: 'DPP bereitstellen (URL & QR-Code erzeugen)', sources: ['service', 'carrier'], tag: 'Hosting', tagTone: 'ok' },
-      { agent: 'dataspace', text: 'Datenraumanbindung aktivieren (Catena-X, optional)', sources: ['dataspace'], tag: 'Dataspace', tagTone: 'info' },
-      { agent: 'verify', text: 'Erreichbarkeit, Zugriffsrechte und Version prüfen', sources: ['registry', 'service', 'carrier'], tag: 'Verification', tagTone: 'ok' },
+      { id: 'S01', agent: 'hosting', text: 'DPP an gewählte Bereitstellungslösung übergeben', sources: ['service'], tag: 'Publishing', tagTone: 'active' },
+      { id: 'S02', agent: 'validator', text: 'AAS-Struktur und Datenmodell validieren', tag: 'AAS / IDTA', tagTone: 'info' },
+      { id: 'S03', agent: 'registry', text: 'Registrierung bei der EU DPP Registry durchführen', sources: ['registry'], tag: 'EU Registry', tagTone: 'ok' },
+      { id: 'S04', agent: 'hosting', text: 'DPP bereitstellen (URL & QR-Code erzeugen)', sources: ['service', 'carrier'], tag: 'Hosting', tagTone: 'ok' },
+      { id: 'S05', agent: 'dataspace', text: 'Datenraumanbindung aktivieren (Catena-X, optional)', sources: ['dataspace'], tag: 'Dataspace', tagTone: 'info' },
+      { id: 'S06', agent: 'verify', text: 'Erreichbarkeit, Zugriffsrechte und Version prüfen', sources: ['registry', 'service', 'carrier'], tag: 'Verification', tagTone: 'ok' },
     ],
   },
   published: {
@@ -319,52 +319,28 @@ export const STEP_WORKSPACE: Record<StageId, StepWorkspace> = {
     ],
   },
   '04': {
-    title: 'Produktakte & Validierungsergebnis',
-    tabs: ['Übersicht', 'Prüfdetails', 'PCF & Versionen', 'Datenherkunft'],
-    headline: { text: 'Qualitätsprüfung erfolgreich', sub: 'Datenstand vollständig, konsistent und für den DPP nutzbar.', tone: 'ok' },
-    rowsTitle: 'Prüfergebnis im Detail',
-    rows: [
-      { label: 'Anforderungsabgleich (Policy)', value: '132 / 132 erfüllt', tone: 'ok' },
-      { label: 'PCF-Version & Methodik', value: 'Rev. 03 (ISO 14067)', tone: 'ok' },
-      { label: 'Versionenkonsistenz', value: 'konsistent', tone: 'ok' },
-      { label: 'Redundanzen', value: '6 erkannt, 6 aufgelöst', tone: 'ok' },
-      { label: 'Berechnungen & Aggregationen', value: 'Gesamtmasse: 480 kg', tone: 'ok' },
-      { label: 'Plausibilitätsprüfungen', value: 'Alle Werte im Sollbereich', tone: 'ok' },
-      { label: 'Gaps', value: '0 offen', tone: 'ok' },
-    ],
-    note: 'Automatisch gelöst: 480.000 g → 480 kg; Redundanz Masse (PDM & Lieferant) → 1 valider Wert.',
+    // Eigene Ansicht (TrustResult): Kundenfragen aus denselben Befunden wie die Mitte (Q01–Q07).
+    title: 'Ergebnis der Qualitätsprüfung',
+    tabs: [],
+    rows: [],
   },
   '05': {
-    title: 'Produktakte & Konfliktlösung',
-    tabs: ['Gegenüberstellung', 'Belege', 'Entscheidung'],
-    headline: { text: '1 Konflikt – Klärung erforderlich', sub: 'Gehäusemasse: PDM 40 kg ↔ Lieferant 42 kg', tone: 'warn' },
-    rowsTitle: 'Gegenüberstellung',
-    rows: [
-      { label: 'Quelle A · PDM', value: '40 kg · Rev. 03', tone: 'info' },
-      { label: 'Quelle B · Lieferant', value: '42 kg · Lieferschein S-07', tone: 'warn' },
-    ],
-    note: 'Entscheidung dokumentieren oder Daten nachfordern – keine direkte Publikation aus dem Ausnahmezweig.',
+    // Eigene Ansicht (TrustResult): Kundenfragen aus denselben Befunden wie die Mitte (K01–K05).
+    title: 'Ergebnis der Abweichungsprüfung',
+    tabs: [],
+    rows: [],
   },
   '06': {
-    title: 'Digitaler Produktpass – Battery X-200',
-    tabs: ['Übersicht', 'AAS-Submodelle', 'Publizierung', 'Zugriff & Nutzung'],
-    source: { label: 'AAS-DPP', sub: 'Strukturierte Produktdaten' },
-    headline: { text: 'Struktur erzeugt (AAS)', sub: 'Schema-Prüfung bestanden · EU-Registrierung ausstehend', tone: 'info' },
-    rowsTitle: 'AAS-Submodelle (Auszug)',
-    rows: [
-      { label: 'Produktidentifikation', value: 'ID, Typ, Variante, Revision', tone: 'ok' },
-      { label: 'Technische Eigenschaften', value: 'Masse, Kapazität, Leistung', tone: 'ok' },
-      { label: 'Materialzusammensetzung', value: 'Materialien, Anteile, Herkunft', tone: 'ok' },
-      { label: 'CO₂-Fußabdruck (PCF)', value: 'ISO 14067, Rev. 03', tone: 'ok' },
-      { label: 'Kreislaufwirtschaft', value: 'Reparatur, Recycling, Second Life', tone: 'ok' },
-    ],
-    note: 'Noch kein veröffentlichter Pass – AAS-Struktur erzeugt, Publizierung im nächsten Schritt.',
+    // Eigene Ansicht (CreateResult): Kundenfragen aus denselben Befunden wie die Mitte (C01–C05).
+    title: 'Ergebnis der DPP-Erzeugung',
+    tabs: [],
+    rows: [],
   },
   '07': {
-    title: 'Bereitstellungs-Cockpit',
-    tabs: ['Übersicht', 'Registry', 'Hosting & Zugriff', 'Datenraum', 'Logs'],
-    rowsTitle: 'Publikationsstatus',
-    rows: [], // aus dem Run abgeleitet (publishingRows), nie vorab "registriert"
+    // Eigene Ansicht (ShareResult): Kundenfragen aus dem Publikationsstatus des Runs (S01–S06).
+    title: 'Ergebnis der Bereitstellung',
+    tabs: [],
+    rows: [],
   },
   published: {
     title: 'Digitaler Produktpass & Arbeitsplatz',

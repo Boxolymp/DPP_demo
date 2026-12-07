@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { initWorkflow, workflowReducer } from './controller';
 import { STEP_DETAIL } from './fixtures';
 import { todoDetails } from './presentation';
-import { trustViewsFor } from './quality';
+import { trustVerdict, trustViewsFor } from './quality';
 import type { Scenario, WorkflowDemoState } from './types';
 
 function runTo(scenario: Scenario, steps: number): WorkflowDemoState {
@@ -54,5 +54,18 @@ describe('Kapitel Trust – Details je Arbeitsauftrag', () => {
     expect(trustViewsFor(run).K01.summary).toContain('40 kg');
     expect(trustViewsFor(run).K01.summary).toContain('42 kg');
     expect(finding(run, 'K04', 'Festgelegter Wert')?.value).toContain('40 kg');
+  });
+});
+
+describe('Ergebnisspalte Trust – Fazit zur Freigabe', () => {
+  it('DPP Readiness: Ja, freigegeben; offene Angaben werden nachgeliefert', () => {
+    const v = trustVerdict(runTo('happy', 3));
+    expect(v).toMatchObject({ answer: 'Ja', light: 'green', escalated: [] });
+    expect(v.pending.length).toBe(5);
+  });
+
+  it('Fachlicher Konflikt: erst Nein (Gehäusemasse in Klärung), nach der Entscheidung Ja', () => {
+    expect(trustVerdict(runTo('conflict', 4))).toMatchObject({ answer: 'Nein', light: 'red', escalated: ['Gehäusemasse (Massenabgleich)'] });
+    expect(trustVerdict(runTo('conflict', 5))).toMatchObject({ answer: 'Ja', light: 'green', decided: ['Gehäusemasse (Massenabgleich)'] });
   });
 });

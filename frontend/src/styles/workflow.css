@@ -583,6 +583,7 @@
 .wf-chip--info { background: #e8efff; color: var(--wf-system); }
 
 .wf-mode { border: 1px solid var(--wf-border); border-radius: 11px; padding: 10px 12px; margin: 0; }
+.wf-reg .wf-mode { margin-bottom: 0; background: #fff; }
 .wf-mode legend { font-size: 11px; color: var(--wf-muted); padding: 0 4px; }
 .wf-mode__opt { display: flex; align-items: center; gap: 8px; padding: 6px 4px; font-size: 12.5px; cursor: pointer; }
 .wf-mode__opt.is-active { font-weight: 650; }
@@ -730,16 +731,36 @@
 .wf-chip--neutral { background: var(--wf-surface); color: var(--wf-muted); }
 
 /* --- Stufe 01 rechts: Ergebnis der regulatorischen Analyse --- */
-.wf-reg .wf-ws__body { gap: 10px; padding-right: 2px; }
+.wf-reg .wf-ws__body { gap: 8px; padding-right: 2px; }
 .wf-reg__empty {
   display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
   margin: 18px 0; padding: 26px 18px; border: 1px dashed var(--wf-border); border-radius: 14px;
   color: var(--wf-muted); font-size: 14px;
 }
 .wf-reg__empty strong { color: var(--wf-text); font-size: 15.5px; }
-.wf-reg__block { padding: 11px 13px; border: 1px solid var(--wf-border); border-radius: 12px; background: #fff; }
-.wf-reg__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.wf-reg__head h3 { margin: 0; font-size: 12.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: #4b5568; }
+.wf-reg__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wf-reg__head h3 { margin: 0; font-size: 16px; font-weight: 750; line-height: 1.3; color: var(--wf-text); }
+
+/* Kundenfragen als eigene Karten: Ampelpunkt und Frage als Überschrift, darunter die Kurzantwort;
+   die ganze Karte klappt die Details auf (Schaltfläche spannt per ::after darüber, Details liegen darüber). */
+.wf-reg__block {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'head tog' 'lead lead' 'det det'; column-gap: 10px;
+  padding: 12px 12px 12px 38px; border: 1px solid var(--wf-border); border-radius: 12px; background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+.wf-reg__block > * { grid-column: 1 / -1; }
+.wf-reg__block > .wf-reg__head { grid-area: head; }
+.wf-reg__block > .wf-q__toggle { grid-area: tog; align-self: start; margin-top: 2px; }
+.wf-reg__block > .wf-q__lead { grid-area: lead; }
+.wf-reg__block > .wf-q__details { grid-area: det; }
+.wf-reg__block:has(> .wf-q__toggle):hover { border-color: #c9c1f2; box-shadow: 0 2px 8px rgba(15, 23, 42, .07); }
+.wf-reg__block:has(> .wf-q__toggle[aria-expanded='true']) { border-color: #c9c1f2; }
+
+/* Fazit: eigene Karte mit Abstand; die Blocküberschrift steht in der Karte (nur für Screenreader doppelt). */
+.wf-reg__block:has(> .wf-verdict) { display: block; margin-top: 6px; padding: 0; border: 0; background: none; box-shadow: none; }
+.wf-reg__block:has(> .wf-verdict) > .wf-reg__head h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wf-reg__block:has(> .wf-verdict) > .wf-reg__head:has(.wf-chip) { margin: 0 0 6px; }
 .wf-reg__h4 { margin: 10px 0 4px; font-size: 13px; font-weight: 700; color: #4b5568; }
 .wf-reg .wf-chip { white-space: normal; font-size: 12.5px; }
 
@@ -760,6 +781,7 @@
 .wf-reg__item details > summary::-webkit-details-marker { display: none; }
 .wf-reg__item details > summary::before { content: '▸'; margin-right: 6px; color: var(--wf-muted); }
 .wf-reg__item details[open] > summary::before { content: '▾'; }
+.wf-reg__item details > summary.wf-reg__line > span:first-of-type { flex: 1 1 auto; text-align: left; }
 .wf-reg__item details > summary:focus-visible, .wf-reg__more > summary:focus-visible { outline: 2px solid #9d7bff; outline-offset: 2px; border-radius: 4px; }
 .wf-reg__item details > .wf-reg__sub, .wf-reg__item details > .wf-reg__kv { display: block; margin: 4px 0 2px 16px; }
 .wf-reg__item details > .wf-reg__kv { display: flex; }
@@ -773,9 +795,6 @@
 .wf-reg__delta s { color: var(--wf-muted); font-size: 15px; }
 .wf-reg__delta strong { font-size: 15px; color: #92400e; }
 
-.wf-reg__lead { padding: 9px 11px; border-radius: 10px; background: #f6f3ff; border: 1px solid #e2d9ff; font-size: 14px; }
-.wf-reg__lead--open { background: #fdf0f0; border-color: #f5c8cb; }
-.wf-reg__lead > strong { display: block; margin-bottom: 4px; font-size: 14.5px; color: #3b1d8f; }
 
 .wf-reg__timeline { list-style: none; margin: 0; padding: 0 0 0 4px; display: flex; flex-direction: column; }
 .wf-reg__tick { position: relative; display: grid; grid-template-columns: 6.4em minmax(0, 1fr); gap: 8px; padding: 4px 0 4px 16px; font-size: 13px; }
@@ -784,29 +803,78 @@
 .wf-reg__tick:last-child::after { display: none; }
 .wf-reg__tick time { font-weight: 700; font-variant-numeric: tabular-nums; }
 .wf-reg__tick small { color: var(--wf-muted); }
-.wf-reg__tick--active::before { background: #6d4aff; }
-.wf-reg__tick--info::before { background: #2563eb; }
-.wf-reg__tick--warn::before { background: var(--wf-warn); }
-.wf-reg__tick--open::before { background: #c2262e; }
+
+/* Understand-Ergebnisse in Kundenfragen: Kernaussage je Block, Ampel der Betroffenheit
+   (Rot Pflicht, Gelb Klärung nötig, Grau später, Grün nicht betroffen), Fazit am Ende. */
+.wf-amp { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 12.5px; font-weight: 650; color: var(--wf-text); white-space: nowrap; }
+.wf-amp__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amp); box-shadow: 0 0 0 3px var(--amp-soft); }
+/* Lange Werte in Detailtabellen umbrechen; Punkt bleibt an der ersten Zeile. */
+.wf-reg__kv dd .wf-amp { white-space: normal; align-items: flex-start; }
+.wf-reg__kv dd .wf-amp__dot { flex: none; margin-top: .3em; }
+.wf-amp--red, .wf-q__lead--red, .wf-verdict--red, .wf-reg__tick--red { --amp: #dc2626; --amp-soft: #fee2e2; }
+.wf-amp--yellow, .wf-q__lead--yellow, .wf-verdict--yellow, .wf-reg__tick--yellow { --amp: #d97706; --amp-soft: #fef3c7; }
+.wf-amp--grey, .wf-q__lead--grey, .wf-verdict--grey, .wf-reg__tick--grey { --amp: #94a3b8; --amp-soft: #f1f5f9; }
+.wf-amp--green, .wf-q__lead--green, .wf-verdict--green, .wf-reg__tick--green { --amp: #16a34a; --amp-soft: #dcfce7; }
+.wf-amp-seg--red { background: #dc2626; }
+.wf-amp-seg--yellow { background: #d97706; }
+.wf-amp-seg--grey { background: #94a3b8; }
+.wf-amp-seg--green { background: #16a34a; }
+.wf-reg__tick--red::before, .wf-reg__tick--yellow::before, .wf-reg__tick--grey::before, .wf-reg__tick--green::before { background: var(--amp); }
+.wf-reg__tick--ctx::before { background: #fff; border: 2px solid var(--wf-inactive); width: 6px; height: 6px; }
+.wf-reg__tick-l { white-space: nowrap; }
+
+.wf-q__lead { margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: #3d4658; }
+.wf-q__lead strong { color: var(--wf-text); }
+.wf-reg__block > .wf-q__lead::before {
+  content: ''; position: absolute; left: 15px; top: 17px; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--amp, #fff); box-shadow: 0 0 0 3px var(--amp-soft, #eef0f5); border: 2px solid var(--amp, #c3cad8); box-sizing: border-box;
+}
+.wf-q__toggle {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 2px; border: 0; background: none;
+  color: #2f5fb3; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
+}
+.wf-q__toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.wf-q__toggle svg { transition: transform .15s ease; }
+.wf-q__toggle[aria-expanded='true'] svg { transform: rotate(90deg); }
+.wf-q__toggle:focus-visible { outline: none; }
+.wf-q__toggle:focus-visible::after { outline: 2px solid #9d7bff; outline-offset: -2px; }
+.wf-q__details { position: relative; z-index: 1; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--wf-border); cursor: auto; }
+@media (prefers-reduced-motion: reduce) { .wf-q__toggle svg { transition: none; } }
+.wf-q__group { margin-top: 6px; }
+.wf-q__task + .wf-q__task { margin-top: 8px; padding-top: 4px; border-top: 1px solid #eef0f5; }
+.wf-q__task .wf-reg__h4 { display: flex; align-items: baseline; gap: 6px; }
+.wf-q__task .wf-reg__h4 .wf-amp { margin-left: auto; font-weight: 600; }
+.wf-q__group .wf-reg__h4 { display: flex; align-items: center; gap: 8px; }
+.wf-q__group > summary { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; cursor: pointer; font-size: 13px; }
+.wf-q__group > summary:focus-visible { outline: 2px solid #9d7bff; outline-offset: 2px; border-radius: 4px; }
+.wf-q__count { padding: 0 7px; border-radius: 999px; background: var(--wf-surface); color: var(--wf-muted); font-size: 12px; font-weight: 700; }
+.wf-reg__legend .wf-amp { font-weight: 500; }
+
+.wf-verdict { position: relative; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--amp); background: linear-gradient(180deg, var(--amp-soft), #fff 70%); }
+.wf-verdict:has(> .wf-q__toggle):hover { box-shadow: 0 2px 10px rgba(15, 23, 42, .08); }
+.wf-verdict__eyebrow { margin-right: 6px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--wf-text); }
+.wf-verdict__head { display: flex; align-items: center; gap: 14px; }
+.wf-verdict__light { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--amp); box-shadow: 0 0 0 6px var(--amp-soft); }
+.wf-verdict__q { margin: 0; font-size: 16px; font-weight: 750; line-height: 1.3; color: var(--wf-text); }
+.wf-verdict__a { margin: 0; font-size: clamp(24px, 2.2cqw, 32px); font-weight: 800; line-height: 1.1; color: var(--amp); }
+.wf-verdict__statement { margin: 10px 0 6px; font-size: 15px; font-weight: 650; line-height: 1.4; }
+
+/* „Was dieser Schritt liefert“: Mehrwert des Kapitels als drei Kennzahlen (erst nach Abschluss). */
+.wf-hl { margin-bottom: 4px; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, #f4f1ff, #eef4ff); border: 1px solid #e2dcfb; }
+.wf-hl__title { margin: 0 0 8px; font-size: 12px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: #5b4bb5; }
+.wf-hl__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.wf-hl__item { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+.wf-hl__value { display: flex; align-items: center; gap: 8px; font-size: 23px; font-weight: 800; line-height: 1.15; color: var(--wf-text); overflow-wrap: anywhere; }
+.wf-hl__value .wf-amp__dot { flex: none; }
+.wf-hl__label { font-size: 12.5px; line-height: 1.3; color: var(--wf-muted); }
+@media (prefers-reduced-motion: no-preference) { .wf-hl { animation: wf-in .36s ease-out both; } }
 
 .wf-reg__bar { display: flex; gap: 2px; height: 12px; margin: 4px 0 8px; border-radius: 6px; overflow: hidden; }
 .wf-reg__seg { flex-basis: 0; min-width: 6px; }
-.wf-reg__seg--active, .wf-reg__lg--active::before { background: #7c5cff; }
-.wf-reg__seg--ok, .wf-reg__lg--ok::before { background: #16a34a; }
-.wf-reg__seg--info, .wf-reg__lg--info::before { background: #3b82f6; }
-.wf-reg__seg--warn, .wf-reg__lg--warn::before { background: #f59e0b; }
-.wf-reg__seg--neutral, .wf-reg__lg--neutral::before { background: #cbd5e1; }
-.wf-reg__seg--open, .wf-reg__lg--open::before { background: #e11d48; }
 .wf-reg__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
-.wf-reg__lg { display: inline-flex; align-items: center; gap: 5px; }
-.wf-reg__lg::before { content: ''; width: 9px; height: 9px; border-radius: 2px; }
 .wf-reg__cats { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
 .wf-reg__cats li { padding: 2px 8px; border-radius: 6px; background: var(--wf-surface); font-size: 12.5px; }
 
-.wf-reg__issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.wf-reg__issues li { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: #7a4a09; }
-.wf-reg__issues svg { flex: none; margin-top: 2px; }
-.wf-reg__issues small { color: var(--wf-muted); }
 
 /* --- Einführung beim ersten Durchlauf: Spalten öffnen in Leserichtung ---------
    Das Raster steht von Anfang an (kein Layoutsprung); vorher zeigen Spalte 2 und 3

@@ -179,14 +179,14 @@ export function WorkflowProgress({
 
       <div className="wf-steps" ref={listRef}>
         <ol className="wf-steps__list" aria-label="Kapitel des DPP-Prozesses">
-          {/* Schritt 00 steht immer als Einstieg da; vor dem Start nur als Hinweis (gestartet wird oben rechts). */}
+          {/* Schritt 00 steht immer als Einstieg da: Prüfung, ob für das Produkt ein Produktpass Pflicht ist. */}
           <EventRow
             variant={started ? 'start' : 'ready'}
             no="00"
             stage="start"
-            label={started ? 'DPP-Prozess ausgelöst' : 'DPP-Prozess auslösen'}
-            sub={started ? undefined : 'Start über „Workflow starten“ oben rechts'}
-            icon={started ? 'circleCheck' : 'play'}
+            label="DPP-Pflicht prüfen"
+            sub="Braucht dieses Produkt einen Produktpass?"
+            icon={started ? 'circleCheck' : 'search'}
             selected={sel === 'start'}
             onSelect={onSelect}
           />

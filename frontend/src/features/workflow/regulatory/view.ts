@@ -1,4 +1,4 @@
-import type { CockpitTone, Finding } from '../types';
+import type { CockpitTone, Finding, Highlight, Light } from '../types';
 import {
   APPLICABILITY_LABEL,
   APPLICABILITY_ORDER,
@@ -11,6 +11,7 @@ import {
   SOURCE_KIND_LABEL,
   type Applicability,
   type Assessment,
+  type Obligation,
   type SourceCheck,
 } from './model';
 
@@ -27,6 +28,67 @@ export const STATUS_TONE: Record<Applicability, CockpitTone> = {
   not_applicable: 'neutral',
   undetermined: 'open',
 };
+
+/**
+ * Ampel der Betroffenheit (Ergebnisspalte, Kundensicht): Rot = Pflicht mit Handlungsbedarf,
+ * Gelb = bedingt oder ungeklärt (Klärung nötig), Grau = gilt erst später, Grün = nicht betroffen.
+ * Eine Aussage über die Erfüllung ist damit nicht verbunden.
+ */
+export const LIGHT_ORDER: readonly Light[] = ['red', 'yellow', 'grey', 'green'];
+export const LIGHT: Record<Applicability, Light> = {
+  applicable: 'red',
+  conditional: 'yellow',
+  undetermined: 'yellow',
+  future: 'grey',
+  not_applicable: 'green',
+};
+export const LIGHT_LABEL: Record<Light, string> = {
+  red: 'Pflicht – Handlungsbedarf',
+  yellow: 'Klärung nötig',
+  grey: 'gilt später',
+  green: 'nicht betroffen',
+};
+
+export const lightCounts = (items: readonly { status: Applicability }[]): Record<Light, number> =>
+  items.reduce<Record<Light, number>>((acc, i) => ({ ...acc, [LIGHT[i.status]]: acc[LIGHT[i.status]] + 1 }), { red: 0, yellow: 0, grey: 0, green: 0 });
+
+export type PassAnswer = 'Ja' | 'Nein' | 'Unter Bedingungen';
+
+export interface PassVerdict {
+  answer: PassAnswer;
+  light: Light;
+  /** Eine klare Aussage in einem Satz. */
+  statement: string;
+  obligation: Obligation;
+  /** Pflichten, die mit dem Pass zusammen gelten (gleiches Datum, anwendbar). */
+  together: Obligation[];
+  /** Zu beachtende Punkte (bedingt oder ungeklärt) – nicht Teil der Passpflicht selbst. */
+  caveats: Obligation[];
+}
+
+/** Fazit: Ist ein Batteriepass Pflicht? Abgeleitet aus der Regel R-PASS-EV, nie aus Texten. */
+export function passVerdict(a: Assessment): PassVerdict | undefined {
+  const pass = a.obligations.find((o) => o.ruleId === 'R-PASS-EV');
+  if (!pass) return undefined;
+  const answer: PassAnswer = pass.status === 'applicable' ? 'Ja' : pass.status === 'not_applicable' ? 'Nein' : 'Unter Bedingungen';
+  const from = pass.applicableFrom ? ` ab ${fmtDate(pass.applicableFrom)}` : '';
+  const placement = a.plannedPlacementDate ? ` – zum geplanten Inverkehrbringen am ${fmtDate(a.plannedPlacementDate)}` : '';
+  const product = a.productContext.name;
+  const statement =
+    answer === 'Ja'
+      ? `Für die ${product} ist${from} ein Batteriepass Pflicht${placement}.`
+      : answer === 'Nein'
+        ? `Für die ${product} ist kein Batteriepass vorgeschrieben.`
+        : `Ein Batteriepass für die ${product} ist nur unter Bedingungen Pflicht: ${pass.reason}`;
+  return {
+    answer,
+    light: answer === 'Ja' ? 'red' : answer === 'Nein' ? 'green' : 'yellow',
+    statement,
+    obligation: pass,
+    together: a.obligations.filter((o) => o !== pass && o.status === 'applicable' && o.applicableFrom === pass.applicableFrom),
+    caveats: a.obligations.filter((o) => LIGHT[o.status] === 'yellow'),
+  };
+}
 
 export function countsText(counts: Record<Applicability, number>): string {
   return APPLICABILITY_ORDER.filter((s) => counts[s] > 0)
@@ -250,14 +312,18 @@ export function todoViews(a: Assessment): Record<string, TodoView> {
   };
 }
 
-/** Ergebnisblöcke der rechten Spalte mit ihren fachlichen Voraussetzungen. */
+/**
+ * Ergebnisblöcke der rechten Spalte – geordnet nach den Fragen eines Kunden zur Regulatorik,
+ * mit ihren fachlichen Voraussetzungen. Das Fazit zur Passpflicht steht am Ende.
+ */
 export const RESULT_BLOCKS = [
-  { id: 'context', title: 'Bewerteter Kontext', dependsOnTodoIds: ['R01', 'R02', 'R03'] },
-  { id: 'legal', title: 'Rechtsgrundlagen', dependsOnTodoIds: ['R04', 'R05', 'R07'] },
-  { id: 'currency', title: 'Rechtsstand und Änderungen', dependsOnTodoIds: ['R05', 'R06'] },
-  { id: 'obligations', title: 'Betroffenheit und Verantwortung', dependsOnTodoIds: ['R07'] },
-  { id: 'requirements', title: 'Ermittelte Anforderungen', dependsOnTodoIds: ['R08'] },
-  { id: 'catalog', title: 'Konsolidierter Katalog', dependsOnTodoIds: ['R09'] },
+  { id: 'context', title: 'Um welches Produkt und welche Rolle geht es?', dependsOnTodoIds: ['R01', 'R02', 'R03'] },
+  { id: 'legal', title: 'Welche Vorschriften gelten?', dependsOnTodoIds: ['R04', 'R05', 'R06'] },
+  { id: 'obligations', title: 'Welche Pflichten treffen Sie?', dependsOnTodoIds: ['R07'] },
+  { id: 'deadlines', title: 'Bis wann?', dependsOnTodoIds: ['R07'] },
+  { id: 'requirements', title: 'Was muss in den Batteriepass?', dependsOnTodoIds: ['R08', 'R09'] },
+  { id: 'open', title: 'Was ist noch zu klären?', dependsOnTodoIds: ['R09'] },
+  { id: 'verdict', title: 'Fazit: Batteriepass-Pflicht', dependsOnTodoIds: ['R07', 'R09'] },
 ] as const;
 
 export type ResultBlockId = (typeof RESULT_BLOCKS)[number]['id'];
@@ -269,6 +335,8 @@ export interface Deadline {
   /** Weitere Pflichten mit derselben Frist (z. B. Gestaltung und QR-Code am Tag der Passpflicht). */
   more: number;
   tone: CockpitTone;
+  /** Ampel der zugehörigen Pflicht; Kontextdaten (Stichtag, Inverkehrbringen) haben keine. */
+  light?: Light;
 }
 
 export function deadlines(a: Assessment): Deadline[] {
@@ -277,7 +345,7 @@ export function deadlines(a: Assessment): Deadline[] {
   for (const o of a.obligations) {
     if (!o.applicableFrom || o.status === 'not_applicable' || o.applicableFrom < a.assessmentDate) continue;
     const cond = o.status === 'undetermined' ? ', sofern anwendbar' : '';
-    items.push({ date: o.applicableFrom, label: `${o.title} (${o.legalRef})${cond}`, more: 0, tone: STATUS_TONE[o.status] });
+    items.push({ date: o.applicableFrom, label: `${o.title} (${o.legalRef})${cond}`, more: 0, tone: STATUS_TONE[o.status], light: LIGHT[o.status] });
   }
   const out: Deadline[] = [];
   for (const it of items.sort((x, y) => x.date.localeCompare(y.date))) {
@@ -324,4 +392,20 @@ export function legalBasis(a: Assessment): LegalBasis[] {
       tone: target ? STATUS_TONE[target.status] : 'neutral',
     };
   });
+}
+
+/** Mehrwert von Understand auf einen Blick: Pflichten mit Handlungsbedarf, Passinhalt, nächste Frist. */
+export function regHighlights(a: Assessment): Highlight[] {
+  const obligations = lightCounts(a.obligations);
+  const requirements = lightCounts(a.requirements);
+  const next = deadlines(a).find((d) => d.light === 'red' && d.date >= a.assessmentDate);
+  return [
+    {
+      value: String(obligations.red),
+      label: obligations.red === 1 ? 'Pflicht mit Handlungsbedarf' : 'Pflichten mit Handlungsbedarf',
+      light: obligations.red ? 'red' : 'green',
+    },
+    { value: `${requirements.red} von ${a.requirements.length}`, label: 'Anforderungen für den Batteriepass' },
+    { value: next ? fmtDate(next.date) : '–', label: next ? 'nächste Pflichtfrist' : 'keine Pflichtfrist offen' },
+  ];
 }

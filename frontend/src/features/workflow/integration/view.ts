@@ -1,6 +1,6 @@
 import type { Assessment } from '../regulatory/model';
 import type { TodoView } from '../regulatory/view';
-import type { CockpitTone, Finding } from '../types';
+import type { CockpitTone, Finding, Highlight, Light } from '../types';
 import {
   ACQUISITION_LABEL,
   type AcquisitionMode,
@@ -195,14 +195,79 @@ function summaryFor(d: ConsolidatedDataset, id: SourceId): string {
 }
 
 /** Ergebnisblöcke der rechten Spalte mit ihren fachlichen Voraussetzungen. */
+/**
+ * Ergebnisblöcke der rechten Spalte (Connect) – geordnet nach den Fragen eines Kunden zu
+ * seinen Daten; das Fazit zur Übergabe an die Qualitätsprüfung steht am Ende.
+ */
 export const INTEGRATION_BLOCKS = [
-  { id: 'mapping', title: 'Datenquellen-Mapping', dependsOnTodoIds: ['D01', 'D02', 'D03'] },
-  { id: 'systems', title: 'Systemstatus', dependsOnTodoIds: ['D04'] },
-  { id: 'extracted', title: 'Erschlossene Daten', dependsOnTodoIds: ['D05', 'D06', 'D07', 'D08'] },
-  { id: 'pcf', title: 'PCF-Status', dependsOnTodoIds: ['D09'] },
-  { id: 'consolidation', title: 'Konsolidierungsstatus', dependsOnTodoIds: ['D10'] },
-  { id: 'coverage', title: 'Datenabdeckung', dependsOnTodoIds: ['D11'] },
-  { id: 'handover', title: 'Übergabeobjekt', dependsOnTodoIds: ['D12'] },
+  { id: 'mapping', title: 'Welche Daten braucht der Pass – und woher kommen sie?', dependsOnTodoIds: ['D01', 'D02', 'D03'] },
+  { id: 'systems', title: 'Sind die Systeme erreichbar?', dependsOnTodoIds: ['D04'] },
+  { id: 'extracted', title: 'Welche Daten wurden gelesen?', dependsOnTodoIds: ['D05', 'D06', 'D07', 'D08'] },
+  { id: 'pcf', title: 'Wie steht es um den CO₂-Fußabdruck?', dependsOnTodoIds: ['D09'] },
+  { id: 'consolidation', title: 'Passen die Daten zusammen?', dependsOnTodoIds: ['D10'] },
+  { id: 'coverage', title: 'Wie vollständig sind die Daten?', dependsOnTodoIds: ['D11'] },
+  { id: 'handover', title: 'Fazit: Bereit für die Qualitätsprüfung?', dependsOnTodoIds: ['D12'] },
 ] as const;
 
+/**
+ * Ampel des Datenstatus (Connect): Grün = vorhanden, Gelb = offen bzw. zu klären,
+ * Grau = Berechnung folgt, Rot = nicht gefunden. Keine Aussage zu Compliance oder Qualität.
+ */
+export const COVERAGE_LIGHT: Record<CoverageStatus, Light> = {
+  available: 'green',
+  calculation_required: 'grey',
+  external_request: 'yellow',
+  conflicting: 'yellow',
+  not_found: 'red',
+};
+
+export interface HandoverVerdict {
+  answer: 'Ja' | 'Nein';
+  light: Light;
+  statement: string;
+  /** Blockierende Punkte (nur bei „Nein“). */
+  blocking: string[];
+  /** Nicht blockierende offene Punkte, die mitgegeben werden. */
+  open: number;
+}
+
+/** Fazit: Kann der Datensatz an „Qualität & Plausibilität prüfen“ übergeben werden? */
+export function handoverVerdict(d: ConsolidatedDataset): HandoverVerdict {
+  const blocking = d.openIssues.filter((i) => i.blocking);
+  const open = d.openIssues.length - blocking.length;
+  if (d.handover === 'blocked') {
+    return {
+      answer: 'Nein',
+      light: 'red',
+      statement: `Es fehlen ${blocking.length} blockierende Angaben – erst nach der Nachforderung kann der Datensatz geprüft werden.`,
+      blocking: blocking.map((i) => i.text),
+      open,
+    };
+  }
+  return {
+    answer: 'Ja',
+    light: 'green',
+    statement: `Der Datensatz ${d.datasetVersion} geht an „Qualität & Plausibilität prüfen“${open ? ` – ${open} offene Punkte werden mitgegeben, keiner blockiert` : ''}.`,
+    blocking: [],
+    open,
+  };
+}
+
 export type IntegrationBlockId = (typeof INTEGRATION_BLOCKS)[number]['id'];
+
+/** Mehrwert von Connect auf einen Blick: zugeordnete Datenpunkte, Verfügbarkeit, erkannte Widersprüche. */
+export function integrationHighlights(d: ConsolidatedDataset): Highlight[] {
+  const c = d.coverage;
+  const open = c.total - c.available;
+  const blocking = d.openIssues.filter((i) => i.blocking).length;
+  const conflicts = d.consolidatedAttributes.filter((x) => x.status === 'conflicting').length;
+  return [
+    { value: String(d.consolidatedAttributes.length), label: `Datenpunkte aus ${d.sourceRegistry.length} Quellsystemen zusammengeführt` },
+    {
+      value: `${c.percentAvailable.toLocaleString('de-DE')} %`,
+      label: `verfügbar (${c.available} von ${c.total} Datenpunkten)`,
+      light: blocking ? 'red' : open ? 'yellow' : 'green',
+    },
+    { value: String(conflicts), label: conflicts === 1 ? 'Widerspruch erkannt' : 'Widersprüche erkannt', light: conflicts ? 'yellow' : 'green' },
+  ];
+}

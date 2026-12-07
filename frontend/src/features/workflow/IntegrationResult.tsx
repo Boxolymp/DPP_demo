@@ -1,26 +1,30 @@
 import type { ReactNode } from 'react';
-import { Icon } from '../../components/ui/Icon';
 import { STEP_DETAIL } from './fixtures';
 import { datasetFor, NOT_CONNECTED } from './integration/mock';
 import { ACQUISITION_LABEL, COVERAGE_LABEL, COVERAGE_ORDER, type ConsolidatedDataset, type SourceId } from './integration/model';
 import {
-  COVERAGE_TONE,
+  COVERAGE_LIGHT,
   coverageText,
   fmtValue,
+  handoverVerdict,
   INTEGRATION_BLOCKS,
+  integrationHighlights,
   PCF_STATUS_LABEL,
   sourceLabel,
   type IntegrationBlockId,
 } from './integration/view';
 import type { StageView } from './presentation';
 import { REG_ASSESSMENT as A } from './regulatory/mock';
-import { Chip, doneChecker, KV, ResultColumn } from './ResultColumn';
+import { Amp, Chip, doneChecker, KV, Lead, Question, ResultColumn, Verdict } from './ResultColumn';
 import type { WorkflowDemoState } from './types';
 
 /**
- * Rechte Spalte der Stufe 02: konkrete Befunde der Datenkonsolidierung,
- * kumulativ über dieselben To-do-Abschlüsse wie die Mitte. Der Datensatz ist
- * nicht validiert; Abdeckung meint Verfügbarkeit, nicht Compliance.
+ * Rechte Spalte der Stufe 02 (Connect), geordnet nach den Fragen eines Kunden zu seinen
+ * Daten: Bedarf und Quellen → Systeme → gelesene Daten → CO₂-Fußabdruck → Zusammenführung →
+ * Vollständigkeit → Fazit zur Übergabe. Sichtbar ist je Frage die Kurzantwort; Details auf
+ * Wunsch. Ampel = Datenstatus (Grün vorhanden, Gelb offen, Grau Berechnung folgt, Rot fehlt
+ * bzw. blockiert). Freigabe über dieselben To-do-Abschlüsse wie die Mitte; der Datensatz
+ * ist nicht validiert, Abdeckung meint Verfügbarkeit, nicht Compliance.
  */
 
 type Done = (id: string) => boolean;
@@ -28,8 +32,19 @@ type DS = ConsolidatedDataset;
 
 function MappingBlock({ d, done }: { d: DS; done: Done }) {
   const attrs = d.consolidatedAttributes;
+  const withoutSource = attrs.filter((x) => !x.sourceId).length;
+  const summary = done('D03') ? (
+    <Lead light={withoutSource ? 'yellow' : 'green'}>
+      <strong>{attrs.length} Datenpunkte</strong> werden aus <strong>{d.sourceRegistry.length} Quellsystemen</strong> bezogen
+      {withoutSource ? ` – ${withoutSource} haben noch keine führende Quelle.` : '; jeder hat eine führende Quelle.'}
+    </Lead>
+  ) : (
+    <Lead>
+      Anforderungskatalog {d.catalogVersion} übernommen: <strong>{attrs.length} Datenpunkte</strong> – die Quellen werden zugeordnet.
+    </Lead>
+  );
   return (
-    <>
+    <Question summary={summary}>
       <KV
         rows={[
           { label: 'Produkt', value: `${A.productContext.name} · ${d.productId} · ${d.productRevision}` },
@@ -79,29 +94,42 @@ function MappingBlock({ d, done }: { d: DS; done: Done }) {
           </details>
         </>
       )}
-    </>
+    </Question>
   );
 }
 
 function SystemsBlock({ d }: { d: DS }) {
+  const ok = d.sourceRegistry.filter((s) => s.availability === 'available' && s.readAccess).length;
+  const total = d.sourceRegistry.length;
   return (
-    <ul className="wf-reg__list">
-      {d.sourceRegistry.map((s) => {
-        const ok = s.availability === 'available' && s.readAccess;
-        return (
-          <li key={s.id} className="wf-reg__item">
-            <div className="wf-reg__line">
-              <strong>{s.label}</strong>
-              <Chip tone={ok ? 'info' : 'open'}>{ok ? 'erreichbar · lesend' : 'nicht verfügbar'}</Chip>
-            </div>
-            <span className="wf-reg__sub">
-              {s.system} · {s.adapter}
-            </span>
-          </li>
-        );
-      })}
-      <li className="wf-reg__scope">Noch nicht angebunden: {NOT_CONNECTED.join(', ')}.</li>
-    </ul>
+    <Question
+      summary={
+        <Lead light={ok === total ? 'green' : 'red'}>
+          <strong>
+            {ok} von {total} Systemen
+          </strong>{' '}
+          erreichbar und lesbar{ok < total ? ` – ${total - ok} nicht verfügbar` : ''}; {NOT_CONNECTED.length} weitere sind noch nicht angebunden.
+        </Lead>
+      }
+    >
+      <ul className="wf-reg__list">
+        {d.sourceRegistry.map((s) => {
+          const reachable = s.availability === 'available' && s.readAccess;
+          return (
+            <li key={s.id} className="wf-reg__item">
+              <div className="wf-reg__line">
+                <strong>{s.label}</strong>
+                <Amp light={reachable ? 'green' : 'red'}>{reachable ? 'erreichbar · lesend' : 'nicht verfügbar'}</Amp>
+              </div>
+              <span className="wf-reg__sub">
+                {s.system} · {s.adapter}
+              </span>
+            </li>
+          );
+        })}
+        <li className="wf-reg__scope">Noch nicht angebunden: {NOT_CONNECTED.join(', ')}.</li>
+      </ul>
+    </Question>
   );
 }
 
@@ -113,42 +141,68 @@ const EXTRACT_TODOS: [string, SourceId][] = [
 ];
 
 function ExtractedBlock({ d, done }: { d: DS; done: Done }) {
+  const read = EXTRACT_TODOS.filter(([todo]) => done(todo)).map(([, id]) => id);
+  const records = read.reduce((n, id) => n + (d.sourceRuns.find((r) => r.sourceId === id)?.records ?? 0), 0);
   return (
-    <ul className="wf-reg__list">
-      {EXTRACT_TODOS.filter(([todo]) => done(todo)).map(([, id]) => {
-        const run = d.sourceRuns.find((r) => r.sourceId === id);
-        const assigned = d.consolidatedAttributes.filter((x) => x.sourceId === id && x.status !== 'not_found');
-        return (
-          <li key={id} className="wf-reg__item">
-            <div className="wf-reg__line">
-              <strong>{sourceLabel(d, id)}</strong>
+    <Question
+      summary={
+        <Lead light={read.length ? 'green' : undefined}>
+          <strong>{records} Datensätze</strong> aus {read.length} {read.length === 1 ? 'Quelle' : 'Quellen'} gelesen ({read.map((id) => sourceLabel(d, id)).join(', ')}).
+        </Lead>
+      }
+    >
+      <ul className="wf-reg__list">
+        {read.map((id) => {
+          const run = d.sourceRuns.find((r) => r.sourceId === id);
+          const assigned = d.consolidatedAttributes.filter((x) => x.sourceId === id && x.status !== 'not_found');
+          return (
+            <li key={id} className="wf-reg__item">
+              <div className="wf-reg__line">
+                <strong>{sourceLabel(d, id)}</strong>
+                <span className="wf-reg__sub">
+                  {run?.records ?? 0} Datensätze · {run?.objects.length ?? 0} Objekte
+                </span>
+              </div>
               <span className="wf-reg__sub">
-                {run?.records ?? 0} Datensätze · {run?.objects.length ?? 0} Objekte
+                Beispiele:{' '}
+                {assigned
+                  .filter((x) => x.value !== null)
+                  .slice(0, 3)
+                  .map((x) => `${x.label} ${fmtValue(x.value, x.unit)}`)
+                  .join(' · ') || '–'}
               </span>
-            </div>
-            <span className="wf-reg__sub">
-              Beispiele:{' '}
-              {assigned
-                .filter((x) => x.value !== null)
-                .slice(0, 3)
-                .map((x) => `${x.label} ${fmtValue(x.value, x.unit)}`)
-                .join(' · ') || '–'}
-            </span>
-            <span className="wf-reg__sub">{assigned.length} Datenanforderungen eindeutig zugeordnet</span>
-          </li>
-        );
-      })}
-    </ul>
+              <span className="wf-reg__sub">{assigned.length} Datenanforderungen eindeutig zugeordnet</span>
+            </li>
+          );
+        })}
+      </ul>
+    </Question>
   );
 }
 
 function PcfBlock({ d }: { d: DS }) {
   const p = d.pcfAssessment;
+  const ready = p.calculationStatus === 'result_available';
   return (
-    <>
+    <Question
+      summary={
+        <Lead light={ready ? 'green' : 'yellow'}>
+          {ready ? (
+            <>
+              PCF liegt vor: <strong>{fmtValue(p.resultValue, p.resultUnit)}</strong>.
+            </>
+          ) : (
+            <>
+              <strong>Noch kein PCF</strong> –{' '}
+              {p.inputGaps.length ? `es fehlt: ${p.inputGaps.map((g) => g.label).join(', ')}` : PCF_STATUS_LABEL[p.calculationStatus]}.
+            </>
+          )}
+        </Lead>
+      }
+    >
       <KV
         rows={[
-          { label: 'Status', value: <Chip tone="warn">{PCF_STATUS_LABEL[p.calculationStatus]}</Chip> },
+          { label: 'Status', value: <Chip tone={ready ? 'ok' : 'warn'}>{PCF_STATUS_LABEL[p.calculationStatus]}</Chip> },
           { label: 'Modell / Werk', value: `${p.modelId} · ${p.plantId}` },
           { label: 'Methodik', value: p.methodVersion },
           { label: 'Systemgrenze', value: p.systemBoundary },
@@ -174,7 +228,7 @@ function PcfBlock({ d }: { d: DS }) {
         ))}
         <li className="wf-reg__scope">CCF (Unternehmensbilanz) wird nicht als Ersatz verwendet und nicht als Batteriepass-Feld ausgegeben.</li>
       </ul>
-    </>
+    </Question>
   );
 }
 
@@ -182,7 +236,16 @@ function ConsolidationBlock({ d }: { d: DS }) {
   const converted = d.consolidatedAttributes.filter((x) => x.transformation?.includes('Einheit'));
   const conflicts = d.consolidatedAttributes.filter((x) => x.status === 'conflicting');
   return (
-    <>
+    <Question
+      summary={
+        <Lead light={conflicts.length ? 'yellow' : 'green'}>
+          <strong>{d.idMappings.length} Objekte</strong> quellübergreifend zugeordnet, Einheiten harmonisiert
+          {conflicts.length
+            ? ` – ${conflicts.length} Werte widersprechen sich (${conflicts.map((c) => c.label).join(', ')}); Klärung in „Qualität & Plausibilität prüfen“.`
+            : '; keine Widersprüche.'}
+        </Lead>
+      }
+    >
       <h4 className="wf-reg__h4">ID-Mapping</h4>
       <ul className="wf-reg__list">
         {d.idMappings.map((m) => (
@@ -213,23 +276,37 @@ function ConsolidationBlock({ d }: { d: DS }) {
           <span className="wf-reg__sub">{c.note}</span>
         </div>
       ))}
-    </>
+    </Question>
   );
 }
 
 function CoverageBlock({ d }: { d: DS }) {
   const c = d.coverage;
+  const blocking = d.openIssues.filter((i) => i.blocking).length;
+  const open = c.total - c.available;
   return (
-    <>
+    <Question
+      summary={
+        <Lead light={blocking ? 'red' : open ? 'yellow' : 'green'}>
+          <strong>
+            {c.available} von {c.total} Datenpunkten
+          </strong>{' '}
+          verfügbar ({c.percentAvailable.toLocaleString('de-DE')} %)
+          {open ? ` – ${open} offen${blocking ? `, davon ${blocking} blockierend` : ''}.` : '.'}
+        </Lead>
+      }
+    >
       <div className="wf-reg__bar" role="img" aria-label={`${c.total} Datenanforderungen: ${coverageText(c)}`}>
         {COVERAGE_ORDER.filter((s) => c[s] > 0).map((s) => (
-          <span key={s} className={`wf-reg__seg wf-reg__seg--${COVERAGE_TONE[s]}`} style={{ flexGrow: c[s] }} />
+          <span key={s} className={`wf-reg__seg wf-amp-seg--${COVERAGE_LIGHT[s]}`} style={{ flexGrow: c[s] }} />
         ))}
       </div>
       <ul className="wf-reg__legend">
         {COVERAGE_ORDER.map((s) => (
-          <li key={s} className={`wf-reg__lg wf-reg__lg--${COVERAGE_TONE[s]}`}>
-            <strong>{c[s]}</strong> {COVERAGE_LABEL[s]}
+          <li key={s}>
+            <Amp light={COVERAGE_LIGHT[s]}>
+              <strong>{c[s]}</strong> {COVERAGE_LABEL[s]}
+            </Amp>
           </li>
         ))}
       </ul>
@@ -238,14 +315,15 @@ function CoverageBlock({ d }: { d: DS }) {
         gezählt; keine Aussage zu Compliance oder fachlicher Qualität.
       </p>
       <h4 className="wf-reg__h4">Offene Punkte ({d.openIssues.length})</h4>
-      <ul className="wf-reg__issues">
+      <ul className="wf-reg__list">
         {d.openIssues.map((i) => (
-          <li key={i.id}>
-            <Icon name="info" size={14} />
-            <span>
-              {i.blocking && <strong>blockierend: </strong>}
-              {i.text} <small>· {i.owner}</small>
-            </span>
+          <li key={i.id} className="wf-reg__item">
+            <div className="wf-reg__line">
+              <span>
+                {i.text} <small>· {i.owner}</small>
+              </span>
+              <Amp light={i.blocking ? 'red' : 'yellow'}>{i.blocking ? 'blockierend' : 'offen'}</Amp>
+            </div>
           </li>
         ))}
       </ul>
@@ -268,33 +346,51 @@ function CoverageBlock({ d }: { d: DS }) {
           </li>
         ))}
       </ul>
-    </>
+    </Question>
   );
 }
 
 function HandoverBlock({ d }: { d: DS }) {
   const blocking = d.openIssues.filter((i) => i.blocking).length;
+  const v = handoverVerdict(d);
   return (
-    <KV
-      rows={[
-        { label: 'Datensatz', value: `${d.datasetVersion} (Entwurf)` },
-        { label: 'Bewertung / Katalog', value: `${d.assessmentId} · ${d.catalogVersion}` },
-        { label: 'Produkt / Werk', value: `${d.productId} ${d.productRevision} · ${d.plantId}` },
-        { label: 'Unternehmen', value: d.companyId },
-        { label: 'Run-ID', value: d.runId ?? '–' },
-        { label: 'Herkunft', value: `${d.rawRecords.length} Rohdatensätze, je Attribut Quelle und Quellobjekt` },
-        { label: 'Offene Punkte', value: `${d.openIssues.length}${blocking ? `, davon ${blocking} blockierend` : ''}` },
-        {
-          label: 'Übergabe',
-          value:
-            d.handover === 'blocked' ? (
-              <Chip tone="open">blockiert – Daten nachfordern</Chip>
-            ) : (
-              <Chip tone="info">bereit für „Qualität & Plausibilität prüfen“</Chip>
-            ),
-        },
-      ]}
-    />
+    <Verdict light={v.light} question="Ist der Datensatz bereit für die Qualitätsprüfung?" answer={v.answer} statement={v.statement}>
+      {v.blocking.length > 0 && (
+        <>
+          <h4 className="wf-reg__h4">Blockierend</h4>
+          <ul className="wf-reg__list">
+            {v.blocking.map((t) => (
+              <li key={t} className="wf-reg__item">
+                <div className="wf-reg__line">
+                  <span>{t}</span>
+                  <Amp light="red">blockierend</Amp>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <KV
+        rows={[
+          { label: 'Datensatz', value: `${d.datasetVersion} (Entwurf)` },
+          { label: 'Bewertung / Katalog', value: `${d.assessmentId} · ${d.catalogVersion}` },
+          { label: 'Produkt / Werk', value: `${d.productId} ${d.productRevision} · ${d.plantId}` },
+          { label: 'Unternehmen', value: d.companyId },
+          { label: 'Run-ID', value: d.runId ?? '–' },
+          { label: 'Herkunft', value: `${d.rawRecords.length} Rohdatensätze, je Attribut Quelle und Quellobjekt` },
+          { label: 'Offene Punkte', value: `${d.openIssues.length}${blocking ? `, davon ${blocking} blockierend` : ''}` },
+          {
+            label: 'Übergabe',
+            value:
+              d.handover === 'blocked' ? (
+                <Chip tone="open">blockiert – Daten nachfordern</Chip>
+              ) : (
+                <Chip tone="info">bereit für „Qualität & Plausibilität prüfen“</Chip>
+              ),
+          },
+        ]}
+      />
+    </Verdict>
   );
 }
 
@@ -325,6 +421,7 @@ export function IntegrationResult({ run, view }: { run: WorkflowDemoState; view:
       view={view}
       emptyIcon="database"
       emptyText={EMPTY_TEXT}
+      highlights={integrationHighlights(d)}
     />
   );
 }

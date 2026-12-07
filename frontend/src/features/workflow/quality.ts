@@ -2,7 +2,7 @@ import { datasetFor } from './integration/mock';
 import { COVERAGE_LABEL, COVERAGE_ORDER, type ConsolidatedAttribute, type ConsolidatedDataset } from './integration/model';
 import { COVERAGE_TONE, fmtValue, PCF_STATUS_LABEL } from './integration/view';
 import type { TodoView } from './regulatory/view';
-import type { Finding, WorkflowDemoState } from './types';
+import type { Finding, Highlight, Light, WorkflowDemoState } from './types';
 
 /**
  * Detailbefunde des Kapitels „Trust“: Stufe 04 (Q01–Q07, Qualität & Plausibilität prüfen)
@@ -172,8 +172,76 @@ function exceptionViews(d: ConsolidatedDataset): Record<string, TodoView> {
   };
 }
 
+export interface TrustVerdict {
+  answer: 'Ja' | 'Nein';
+  light: Light;
+  statement: string;
+  /** Abweichungen, die an den Fachbereich eskaliert sind (nur bei „Nein“). */
+  escalated: string[];
+  /** Abweichungen, die der Fachbereich entschieden hat. */
+  decided: string[];
+  /** Angaben, die extern angefragt oder nicht gefunden sind und nachgeliefert werden. */
+  pending: string[];
+}
+
+/** Fazit der Qualitätsprüfung: Ist der Datenstand für die DPP-Erzeugung freigegeben? */
+export function trustVerdict(run: WorkflowDemoState): TrustVerdict {
+  const d = datasetFor(run);
+  const escalated = d.consolidatedAttributes.filter((a) => a.status === 'conflicting' && isEscalated(a, run)).map((a) => a.label);
+  const decided = d.consolidatedAttributes.filter((a) => a.status === 'conflicting' && isDecided(a, run)).map((a) => a.label);
+  const pending = d.consolidatedAttributes.filter((a) => a.status === 'external_request' || a.status === 'not_found').map((a) => a.label);
+  if (escalated.length) {
+    return {
+      answer: 'Nein',
+      light: 'red',
+      statement: `Freigabe zurückgestellt, bis die Abweichung (${escalated.join(', ')}) im Fachbereich entschieden ist.`,
+      escalated,
+      decided,
+      pending,
+    };
+  }
+  return {
+    answer: 'Ja',
+    light: 'green',
+    statement: `Der Datenstand ist für die DPP-Erzeugung freigegeben${pending.length ? ` – ${pending.length} Angaben werden nachgeliefert` : ''}.`,
+    escalated,
+    decided,
+    pending,
+  };
+}
+
 /** Detailbefunde Q01–Q07 und K01–K05 zum aktuellen Datenstand des Runs. */
 export function trustViewsFor(run: WorkflowDemoState): Record<string, TodoView> {
   const d = datasetFor(run);
   return { ...qualityViews(d, run), ...exceptionViews(d) };
+}
+
+/** Mehrwert der Qualitätsprüfung (Stufe 04): geprüfter Umfang, Abweichungen, CO₂-Fußabdruck. */
+export function trustHighlights(run: WorkflowDemoState): Highlight[] {
+  const d = datasetFor(run);
+  const v = trustVerdict(run);
+  const conflicts = d.consolidatedAttributes.filter((a) => a.status === 'conflicting').length;
+  const pcf = d.pcfAssessment;
+  const pcfReady = pcf.calculationStatus === 'result_available';
+  return [
+    { value: String(d.coverage.total), label: `Datenpunkte gegen Katalog ${d.catalogVersion} geprüft` },
+    v.escalated.length
+      ? { value: String(v.escalated.length), label: v.escalated.length === 1 ? 'Abweichung in Klärung' : 'Abweichungen in Klärung', light: 'red' }
+      : { value: String(conflicts), label: conflicts === 1 ? 'Abweichung geklärt' : 'Abweichungen geklärt', light: 'green' },
+    { value: pcfReady ? fmtValue(pcf.resultValue, pcf.resultUnit) : 'offen', label: 'CO₂-Fußabdruck (PCF)', light: pcfReady ? 'green' : 'yellow' },
+  ];
+}
+
+/** Mehrwert der Abweichungsprüfung (Stufe 05): Abweichung, belegte Alternativen, festgelegter Wert. */
+export function exceptionHighlights(run: WorkflowDemoState): Highlight[] {
+  const d = datasetFor(run);
+  const a = d.consolidatedAttributes.find((x) => x.targetAttribute === ESCALATED_ATTRIBUTE);
+  const views = exceptionViews(d);
+  const value = (id: string, label: string) => views[id]?.findings.find((f) => f.label === label)?.value ?? '–';
+  if (!a || !views.K01) return [];
+  return [
+    { value: value('K01', 'Abweichung'), label: `Abweichung · ${a.label}`, light: 'yellow' },
+    { value: String(a.alternatives.length), label: 'belegte Alternativen gegenübergestellt' },
+    { value: value('K04', 'Festgelegter Wert'), label: 'gültiger Wert festgelegt', light: 'green' },
+  ];
 }

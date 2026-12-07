@@ -223,7 +223,7 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         { aasSchemaPassed: true, dppVersion: '1.0' },
         { '06': 'completed', '07': 'active' },
         '07',
-        events(['06', 'AAS-Struktur erzeugt', 'Schema-Prüfung bestanden · DPP v1.0 vorbereitet']),
+        events(['06', 'AAS-Struktur erzeugt', 'Strukturprüfung bestanden · DPP v1.0 vorbereitet']),
       );
 
     case '07': {

@@ -10,7 +10,7 @@ import { useWorkflow } from './useWorkflow';
 import type { Scenario, StageId } from './types';
 
 const SCENARIOS: { id: Scenario; label: string }[] = [
-  { id: 'happy', label: 'Happy Path' },
+  { id: 'happy', label: 'DPP Readiness' },
   { id: 'missingData', label: 'Fehlende Daten' },
   { id: 'conflict', label: 'Fachlicher Konflikt' },
 ];
@@ -21,6 +21,8 @@ export function WorkflowCockpit() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const ctl = controlView(state);
   const view = stageView(state, run.selectedStep);
+  // Bereitstellungsoption ist nur wählbar, solange Share (Stufe 07) bereit, aber nicht gestartet ist.
+  const modeOpen = stageView(state, '07').mode === 'ready';
   const runningStage = show.phase === 'running' ? show.stage : null;
 
   // Einführung nur beim ersten Durchlauf je Seitenbesuch: Agenten- und Ergebnis-Spalte öffnen
@@ -116,7 +118,7 @@ export function WorkflowCockpit() {
         </div>
         <div className={`wf-slot${intro.results ? ' is-shown' : ''}`}>
           {intro.results ? (
-            <ProductWorkspace stage={run.selectedStep} run={run} view={view} onMode={setMode} />
+            <ProductWorkspace stage={run.selectedStep} run={run} view={view} modeOpen={modeOpen} onMode={setMode} />
           ) : (
             <IntroSlot no={3} icon="clipboard" title="Ergebnisse">
               Hier erscheinen die Ergebnisse, sobald die ersten vorliegen.

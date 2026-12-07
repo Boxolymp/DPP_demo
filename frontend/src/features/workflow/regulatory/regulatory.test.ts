@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REG_ASSESSMENT, REG_INPUT, REG_TODO_VIEWS } from './mock';
-import { APPLICABILITY_ORDER, assessRegulatory, countByStatus, type Assessment, type RegulatoryInput } from './model';
-import { countsText, deadlines, todoViews } from './view';
+import { APPLICABILITY_ORDER, assessRegulatory, countByStatus, type Applicability, type Assessment, type RegulatoryInput } from './model';
+import { countsText, deadlines, lightCounts, passVerdict, todoViews } from './view';
 
 const obligation = (a: Assessment, ruleId: string) => a.obligations.find((o) => o.ruleId === ruleId)!;
 
@@ -117,5 +117,32 @@ describe('Fehlerfälle und Neubewertung', () => {
     const a = variant((i) => ({ ...i, product: { ...i.product, intendedUse: undefined } }));
     expect(a.productContext.category).toBeUndefined();
     expect(a.obligations.every((o) => o.status === 'undetermined')).toBe(true);
+  });
+});
+
+describe('Ergebnisspalte Understand – Ampel und Fazit', () => {
+  const a = REG_ASSESSMENT;
+
+  it('Ampel der Betroffenheit über alle Pflichten', () => {
+    expect(lightCounts(a.obligations)).toEqual({ red: 5, yellow: 2, grey: 1, green: 3 });
+  });
+
+  it('Fazit: Batteriepass Pflicht – Ja, mit Datum, zugehörigen Pflichten und zu beachtenden Punkten', () => {
+    const v = passVerdict(a)!;
+    expect(v).toMatchObject({ answer: 'Ja', light: 'red' });
+    expect(v.statement).toContain('18.02.2027');
+    expect(v.statement).toContain('01.03.2027');
+    expect(v.together.map((o) => o.ruleId)).toEqual(expect.arrayContaining(['R-PASS-DESIGN', 'R-QR']));
+    expect(v.caveats.map((o) => o.ruleId).sort()).toEqual(['R-CF', 'R-DD']);
+  });
+
+  it('Fazit folgt allein dem Status der Passregel: nicht anwendbar → Nein, bedingt → Unter Bedingungen', () => {
+    const withPass = (status: Applicability) => ({
+      ...a,
+      obligations: a.obligations.map((o) => (o.ruleId === 'R-PASS-EV' ? { ...o, status } : o)),
+    });
+    expect(passVerdict(withPass('not_applicable'))).toMatchObject({ answer: 'Nein', light: 'green' });
+    expect(passVerdict(withPass('conditional'))).toMatchObject({ answer: 'Unter Bedingungen', light: 'yellow' });
+    expect(passVerdict(withPass('undetermined'))?.answer).toBe('Unter Bedingungen');
   });
 });
