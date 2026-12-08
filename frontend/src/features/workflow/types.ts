@@ -1,31 +1,67 @@
 import type { IconName } from '../../components/ui/Icon';
 
-/** Nummerierte Hauptschritte des DPP-Prozesses (03/05 sind Ausnahmezweige). */
-export type StepId = '01' | '02' | '03' | '04' | '05' | '06' | '07';
+/**
+ * Stufen des DPP-Prozesses (03 ist der Ausnahmezweig „Daten nachfordern“). `binding` (Produkt
+ * wählen), `review` (Prüfen & Freigeben) und `sharing` (Teilen) durchläuft nur das Szenario
+ * „Neuen Produktpass anlegen“; die Konfiguration läuft dort in `start`.
+ */
+export type StepId = 'binding' | '01' | '02' | '03' | '04' | '06' | 'review' | '07' | 'sharing';
 export type StageId = StepId | 'start' | 'published';
 
 export type StepStatus = 'pending' | 'active' | 'waiting' | 'completed' | 'notRequired' | 'failed';
-export type Scenario = 'happy' | 'conflict' | 'newPassport';
+export type Scenario = 'happy' | 'newPassport';
 /**
- * Aufgaben, die im Szenario „Neuen Produktpass anlegen“ der Mensch erledigt (prüfen, ergänzen,
- * senden, freigeben). Die Agenten bereiten vor; weiter geht es erst nach der Bestätigung.
+ * Entscheidungen des Menschen im Szenario „Neuen Produktpass anlegen“ (DPP-Pfad 01–09): Das
+ * System prüft und schlägt vor, der Mensch entscheidet und gibt frei. Weiter geht es erst nach
+ * der Bestätigung.
  */
-export type UserTaskId = 'template' | 'product' | 'classify' | 'complete' | 'send' | 'accept' | 'release' | 'review' | 'publish';
+export type UserTaskId =
+  | 'configure'
+  | 'product'
+  | 'matching'
+  | 'complete'
+  | 'send'
+  | 'accept'
+  | 'create'
+  | 'approve'
+  | 'publish'
+  | 'share';
+
+/** Einstieg in 01 Configure DPP. */
+export type StartMode = 'template' | 'scratch' | 'copy';
 
 /**
- * Ausgangsbasis des neuen Passes (Schritt 00): Template aus dem Katalog oder importierter
- * Datensatz, dazu das Produkt aus dem PDM. Kategorie als Schlüssel der Batteriekategorie.
+ * Konfiguration des Pass-Entwurfs (01) und Produktbindung (02). Kategorie als Schlüssel der
+ * Batteriekategorie. Aus einem bestehenden DPP wird nur die Konfiguration übernommen, nie
+ * Produktwerte, Kennungen, Freigaben oder Registry-IDs.
  */
 export interface PassSetup {
-  source: 'template' | 'import';
-  /** Katalog-ID; bei einem Import "import". */
-  templateId: string;
-  templateName: string;
+  start: StartMode;
+  templateId?: string;
+  templateName?: string;
   templateCategory?: string;
-  /** Importierte Datei (nur Name und Struktur, keine Werte). */
+  /** Template aus einer importierten Datei (nur Name und Struktur, keine Werte). */
   importFile?: string;
   importSummary?: string;
+  /** Quelle der Konfiguration bei „Aus bestehendem DPP“. */
+  copyFrom?: string;
+  name: string;
+  purpose: string;
+  /** Freiwillige bzw. vertragliche Zusatzmodule. */
+  modules: string[];
+  environment: 'pilot' | 'production';
   productId?: string;
+  /** Einzelbatterie (Seriennummer aus ERP/MES), falls bereits erzeugt. */
+  instanceId?: string;
+}
+
+export type ApprovalDecision = 'approve' | 'changes' | 'reject';
+
+export interface ApprovalRecord {
+  decision: ApprovalDecision;
+  comment: string;
+  /** Prüfsumme der geprüften Version. */
+  hash: string;
 }
 
 /** Eingaben beim Bestätigen einer Aufgabe. */
@@ -33,9 +69,13 @@ export interface TaskInput {
   /** Manuell erfasste Werte je Zielattribut (z. B. "battery.safetyInstructions"). */
   manual?: Record<string, string>;
   setup?: Partial<PassSetup>;
+  /** Genutzte Teilen-Kanäle (09 Share). */
+  shares?: string[];
 }
+
 export type PublishingMode = 'buy' | 'make';
-export type ChannelStatus = 'pending' | 'running' | 'success' | 'failed' | 'notConfigured';
+/** `simulated`: im Demonstrator ausgeführt, ohne echte externe Bestätigung (z. B. EU-Registry). */
+export type ChannelStatus = 'pending' | 'running' | 'success' | 'simulated' | 'failed' | 'notConfigured';
 
 /** Ton für Status-Chips; getrennt vom FieldStatus der Fachseiten. */
 export type CockpitTone = 'ok' | 'warn' | 'open' | 'info' | 'neutral' | 'active';
@@ -72,7 +112,6 @@ export interface WorkflowDemoState {
   requirementsVersion?: string;
   dataSnapshotId?: string;
   openGaps: number;
-  openConflicts: number;
   qualityGatePassed: boolean;
   releaseGranted: boolean;
   aasSchemaPassed: boolean;
@@ -91,8 +130,12 @@ export interface WorkflowDemoState {
     confirmed: UserTaskId[];
     /** Manuell erfasste Werte je Zielattribut (z. B. "battery.safetyInstructions"). */
     manual: Record<string, string>;
-    /** Gewählte Ausgangsbasis (Template/Import und Produkt). */
+    /** Konfiguration und Produktbindung (01, 02). */
     setup?: PassSetup;
+    /** Entscheidungen in 07 Review & Approve (Historie, letzte zuerst nicht garantiert). */
+    approvals: ApprovalRecord[];
+    /** Genutzte Teilen-Kanäle (09 Share). */
+    shares: string[];
   };
   simulated: boolean;
 }

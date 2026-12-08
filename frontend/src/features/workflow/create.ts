@@ -147,7 +147,7 @@ export function createVerdict(run: WorkflowDemoState): CreateVerdict {
   return {
     answer: 'Ja',
     light: 'green',
-    statement: `Der Produktpass der ${run.product.name}${version} ist als Asset Administration Shell erzeugt – bereit für 05 Share${
+    statement: `Der Produktpass der ${run.product.name}${version} ist als Asset Administration Shell erzeugt – bereit für ${run.scenario === 'newPassport' ? '07 Prüfen & freigeben' : '05 Share'}${
       empty.length ? `; ${empty.length} Felder ohne Wert werden nachgeliefert` : ''
     }.`,
     empty,

@@ -50,6 +50,12 @@ export interface PdmProduct {
   releasedAt?: string;
   lifecycle: 'released' | 'inWork';
   passport: 'none' | 'published';
+  productClass: string;
+  bomStatus: string;
+  /** Erste Einzelbatterie aus ERP/MES (Seriennummer), falls bereits erzeugt. */
+  instanceId?: string;
+  /** Stand der Daten im PDM (ISO-Datum). */
+  syncedAt: string;
 }
 
 /**
@@ -57,9 +63,38 @@ export interface PdmProduct {
  * Szenario die Battery X-300. Beispieldaten; die X-150 dient nur als nicht wählbarer Gegenfall.
  */
 export const PDM_PRODUCTS: readonly PdmProduct[] = [
-  { ...pick(NEW_PRODUCT), releasedAt: '2026-12-05', lifecycle: 'released', passport: 'none' },
-  { ...pick(DEMO_PRODUCT), releasedAt: '2026-11-20', lifecycle: 'released', passport: 'published' },
-  { id: 'BAT-00150', name: 'Battery X-150', type: 'Battery Pack', revision: 'Rev. 02', chemistry: 'LFP', capacity: '45 kWh', lifecycle: 'inWork', passport: 'none' },
+  {
+    ...pick(NEW_PRODUCT),
+    releasedAt: '2026-12-05',
+    lifecycle: 'released',
+    passport: 'none',
+    productClass: 'Traktionsbatterie (EV)',
+    bomStatus: 'Engineering-BOM freigegeben · As-built aus MES',
+    instanceId: 'X300-P-0001',
+    syncedAt: '2026-12-07',
+  },
+  {
+    ...pick(DEMO_PRODUCT),
+    releasedAt: '2026-11-20',
+    lifecycle: 'released',
+    passport: 'published',
+    productClass: 'Traktionsbatterie (EV)',
+    bomStatus: 'freigegeben',
+    syncedAt: '2026-12-07',
+  },
+  {
+    id: 'BAT-00150',
+    name: 'Battery X-150',
+    type: 'Battery Pack',
+    revision: 'Rev. 02',
+    chemistry: 'LFP',
+    capacity: '45 kWh',
+    lifecycle: 'inWork',
+    passport: 'none',
+    productClass: 'Traktionsbatterie (EV)',
+    bomStatus: 'in Konstruktion',
+    syncedAt: '2026-12-07',
+  },
 ];
 
 function pick(p: DemoProduct) {
@@ -94,6 +129,30 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
     tasks: [
       { agent: 'trigger', text: 'Neues Produkt registrieren:', bold: 'Battery X-200', sources: ['pdm'], tag: 'PDM', tagTone: 'info' },
       { agent: 'trigger', text: 'DPP-Prozessinstanz starten', tag: 'Workflow', tagTone: 'neutral' },
+    ],
+  },
+  binding: {
+    // Nur im Szenario „Neuen Produktpass anlegen“ (02 Select Product); die Aufgabe des Menschen ergänzt NEW_DETAIL.
+    title: '02 Produkt wählen',
+    icon: 'box',
+    headTone: 'active',
+    hubTitle: 'Produktbindung',
+    hubSublabel: 'PDM · Identität · Dublettenprüfung',
+    hubIcon: 'database',
+    workersLabel: 'Services & Mensch',
+    dataLabel: 'Bestand',
+    workers: [
+      { id: 'pdm', label: 'PDM-Konnektor', sublabel: 'CONTACT · angebunden', kind: 'service' },
+      { id: 'trigger', label: 'Workflow-Trigger', sublabel: 'Prozessinstanz', kind: 'service' },
+    ],
+    data: [
+      { id: 'pdmdata', label: 'Produkte', sublabel: 'PDM · Revisionen & Freigaben', icon: 'database' },
+      { id: 'readiness', label: 'DPP-Readiness', sublabel: 'Katalog · Anbindungen · Bereitstellung', icon: 'check' },
+    ],
+    tasks: [
+      { id: 'P02', agent: 'pdm', text: 'Produkte ohne Produktpass aus dem PDM abrufen', sources: ['pdmdata'], tag: 'PDM', tagTone: 'info' },
+      { id: 'P03', agent: 'pdm', text: 'Produktbindung, Identitäten und Dubletten prüfen', sources: ['pdmdata'], tag: 'PDM', tagTone: 'info' },
+      { id: 'P04', agent: 'trigger', text: 'Vorhandene DPP-Readiness übernehmen und Prozessinstanz starten', sources: ['readiness'], tag: 'Workflow', tagTone: 'ok' },
     ],
   },
   '01': {
@@ -210,33 +269,6 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { id: 'Q07', agent: 'validation', text: 'Datenqualität bestätigt und für die Product Data Foundation freigegeben', tag: 'Freigabe', tagTone: 'ok' },
     ],
   },
-  '05': {
-    title: 'Exception Handling – Abweichung prüfen',
-    icon: 'user',
-    headTone: 'warn',
-    hubTitle: 'Konfliktklärung',
-    hubSublabel: 'Konflikt · Beleg · Entscheidung',
-    hubIcon: 'users',
-    workersLabel: 'Mensch & Agent',
-    dataLabel: 'Belege',
-    workers: [
-      { id: 'conflict', label: 'Konflikt-Agent', sublabel: 'Alternativen belegen', kind: 'agent', tone: 'violet' },
-      { id: 'expert', label: 'Fachbereich (Mensch)', sublabel: 'Entscheidung treffen', kind: 'human', tone: 'orange' },
-    ],
-    data: [
-      { id: 'pdm', label: 'PDM', sublabel: 'Gehäusemasse 40 kg · Rev. 03', icon: 'database' },
-      { id: 'supplier', label: 'Lieferantendaten', sublabel: 'Gehäusemasse 42 kg', icon: 'truck' },
-      { id: 'evidence', label: 'Nachweise', sublabel: 'Lieferschein S-07', icon: 'doc' },
-      { id: 'audit', label: 'Audit-Protokoll', icon: 'clipboard' },
-    ],
-    tasks: [
-      { id: 'K01', agent: 'conflict', text: 'Konflikt und betroffene Regel anzeigen:', bold: 'Masse-Plausibilität', tag: '1 Konflikt', tagTone: 'warn' },
-      { id: 'K02', agent: 'conflict', text: 'Belegte Alternativen gegenüberstellen:', bold: 'PDM 40 kg ↔ Lieferant 42 kg', sources: ['pdm', 'supplier'] },
-      { id: 'K03', agent: 'expert', text: 'Beleg prüfen:', bold: 'Lieferschein S-07', sources: ['evidence'] },
-      { id: 'K04', agent: 'expert', text: 'Gültigen Wert festlegen und begründen' },
-      { id: 'K05', agent: 'expert', text: 'Entscheidung und Herkunft protokollieren', sources: ['audit'] },
-    ],
-  },
   '06': {
     title: 'DPP Structuring & Publishing – DPP erzeugen',
     icon: 'box',
@@ -270,6 +302,33 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { label: 'Datenraum', sublabel: 'B2B, z. B. Catena-X', icon: 'link', tone: 'neutral', badge: 'Optional' },
     ],
   },
+  review: {
+    // Nur im Szenario „Neuen Produktpass anlegen“ (07 Review & Approve).
+    title: '07 Prüfen & freigeben',
+    icon: 'shield',
+    headTone: 'warn',
+    hubTitle: 'Review & Approval',
+    hubSublabel: 'Prüfliste · Sichten · Nachweise · Freigabe',
+    hubIcon: 'shield',
+    workersLabel: 'Prüfservices & Mensch',
+    dataLabel: 'Prüfgegenstand',
+    workers: [
+      { id: 'checker', label: 'Prüfservice', sublabel: 'Prüfliste zur Version', kind: 'service', tone: 'blue' },
+      { id: 'views', label: 'Sichten-Generator', sublabel: 'je Zugriffsklasse', kind: 'service', tone: 'blue' },
+      { id: 'lineage', label: 'Herkunft', sublabel: 'Quellen & Nachweise', kind: 'agent', tone: 'green' },
+    ],
+    data: [
+      { id: 'candidate', label: 'Version 1.0', sublabel: 'Kandidat mit Prüfsumme', icon: 'doc' },
+      { id: 'policy', label: 'Zugriffsregeln', sublabel: 'öffentlich · berechtigt · Behörden', icon: 'lock' },
+      { id: 'evidence', label: 'Nachweise', sublabel: 'Quellen, Lieferant, manuelle Werte', icon: 'clipboard' },
+    ],
+    tasks: [
+      { id: 'A01', agent: 'checker', text: 'Prüfliste zur Version 1.0 zusammenstellen', sources: ['candidate'], tag: 'Prüfliste', tagTone: 'info' },
+      { id: 'A02', agent: 'views', text: 'Sichten je Zugriffsklasse erzeugen', sources: ['candidate', 'policy'], tag: 'Zugriff', tagTone: 'info' },
+      { id: 'A03', agent: 'lineage', text: 'Herkunft und Nachweise der Werte verknüpfen', sources: ['evidence'], tag: 'Herkunft', tagTone: 'ok' },
+      { id: 'A04', agent: 'checker', text: 'Freigabe protokollieren und an Version und Prüfsumme binden', sources: ['candidate'], tag: 'Audit', tagTone: 'ok' },
+    ],
+  },
   '07': {
     title: 'DPP Bereitstellung – DPP bereitstellen',
     icon: 'box',
@@ -299,6 +358,27 @@ export const STEP_DETAIL: Record<StageId, StepDetail> = {
       { id: 'S04', agent: 'hosting', text: 'DPP bereitstellen (URL & QR-Code erzeugen)', sources: ['service', 'carrier'], tag: 'Hosting', tagTone: 'ok' },
       { id: 'S05', agent: 'dataspace', text: 'Datenraumanbindung aktivieren (Catena-X, optional)', sources: ['dataspace'], tag: 'Dataspace', tagTone: 'info' },
       { id: 'S06', agent: 'verify', text: 'Erreichbarkeit, Zugriffsrechte und Version prüfen', sources: ['registry', 'service', 'carrier'], tag: 'Verification', tagTone: 'ok' },
+    ],
+  },
+  sharing: {
+    // Nur im Szenario „Neuen Produktpass anlegen“ (09 Share).
+    title: '09 Teilen',
+    icon: 'link',
+    headTone: 'active',
+    hubTitle: 'Share',
+    hubSublabel: 'Link · QR-Code · Export',
+    hubIcon: 'link',
+    workersLabel: 'Services & Mensch',
+    dataLabel: 'Kanäle',
+    workers: [{ id: 'channels', label: 'Share-Service', sublabel: 'Kanäle & Protokoll', kind: 'service', tone: 'blue' }],
+    data: [
+      { id: 'url', label: 'Öffentliche URL', sublabel: 'persistent, ohne Token', icon: 'link' },
+      { id: 'qr', label: 'QR-Code', sublabel: 'SVG', icon: 'qr' },
+      { id: 'export', label: 'Export', sublabel: 'öffentliche Sicht · JSON', icon: 'download' },
+    ],
+    tasks: [
+      { id: 'T01', agent: 'channels', text: 'Freigegebene Kanäle für die veröffentlichte Version ermitteln', sources: ['url', 'qr', 'export'], tag: 'Kanäle', tagTone: 'info' },
+      { id: 'T02', agent: 'channels', text: 'Teilen protokollieren (Kanal, Version, Zeitpunkt)', tag: 'Audit', tagTone: 'ok' },
     ],
   },
   published: {
@@ -352,6 +432,12 @@ export const STEP_WORKSPACE: Record<StageId, StepWorkspace> = {
     ],
     note: 'Prozessinstanz bereit. „Workflow starten“ oben rechts startet die erste Stufe.',
   },
+  binding: {
+    // Eigene Ansicht (SetupResult): Zusammenfassung von Konfiguration und Produktbindung.
+    title: 'Produktpass anlegen',
+    tabs: [],
+    rows: [],
+  },
   '01': {
     // Eigene Ansicht (RegulatoryResult): kumulativ entstehende Befunde aus derselben Bewertung wie die Mitte.
     title: 'Ergebnis der regulatorischen Analyse',
@@ -376,21 +462,27 @@ export const STEP_WORKSPACE: Record<StageId, StepWorkspace> = {
     tabs: [],
     rows: [],
   },
-  '05': {
-    // Eigene Ansicht (TrustResult): Kundenfragen aus denselben Befunden wie die Mitte (K01–K05).
-    title: 'Ergebnis der Abweichungsprüfung',
-    tabs: [],
-    rows: [],
-  },
   '06': {
     // Eigene Ansicht (CreateResult): Kundenfragen aus denselben Befunden wie die Mitte (C01–C05).
     title: 'Ergebnis der DPP-Erzeugung',
     tabs: [],
     rows: [],
   },
+  review: {
+    // Eigene Ansicht (ReviewResult): Prüfliste, Sichten, Herkunft, Freigabe (A01–A04).
+    title: 'Ergebnis der Prüfung & Freigabe',
+    tabs: [],
+    rows: [],
+  },
   '07': {
     // Eigene Ansicht (ShareResult): Kundenfragen aus dem Publikationsstatus des Runs (S01–S06).
     title: 'Ergebnis der Bereitstellung',
+    tabs: [],
+    rows: [],
+  },
+  sharing: {
+    // Eigene Ansicht (SharingResult): Kanäle und Protokoll (T01–T02).
+    title: 'Ergebnis des Teilens',
     tabs: [],
     rows: [],
   },
@@ -423,15 +515,16 @@ const ask = (id: string, userTask: UserTaskId, text: string): AgentTask => ({
 
 /** Aufgaben des Menschen je Schritt (ID-Reihenfolge = Ablauf). */
 export const USER_TASKS: Record<UserTaskId, AgentTask> = {
-  template: ask('U01', 'template', 'Ausgangsbasis wählen: Template verwenden oder Datensatz importieren'),
-  product: ask('U02', 'product', 'Produkt aus dem PDM wählen'),
-  classify: ask('U03', 'classify', 'Einstufung, Template und Anforderungskatalog prüfen und bestätigen'),
-  complete: ask('U04', 'complete', 'Fehlende Angaben ergänzen und Nachforderung starten'),
+  configure: ask('U01', 'configure', 'Pass konfigurieren: Ausgangsbasis, Zweck und Module wählen'),
+  product: ask('U02', 'product', 'Produkt aus dem PDM wählen und bestätigen'),
+  matching: ask('U03', 'matching', 'Regulatorische Anforderungen prüfen und übernehmen'),
+  complete: ask('U04', 'complete', 'Datenlücken bearbeiten: Wert erfassen und Nachforderung starten'),
   send: ask('U05', 'send', 'Anfrage an Supplier S-21 prüfen und senden'),
   accept: ask('U06', 'accept', 'Gelieferte Werte prüfen und übernehmen'),
-  release: ask('U07', 'release', 'Datenstand prüfen und freigeben'),
-  review: ask('U08', 'review', 'Öffentliche Sicht prüfen und Pass erzeugen'),
-  publish: ask('U09', 'publish', 'Veröffentlichung freigeben'),
+  create: ask('U07', 'create', 'Produktpass erzeugen'),
+  approve: ask('U08', 'approve', 'Version prüfen und zur Veröffentlichung freigeben'),
+  publish: ask('U09', 'publish', 'Veröffentlichung starten'),
+  share: ask('U10', 'share', 'Pass teilen'),
 };
 
 function insertAfter(tasks: AgentTask[], afterId: string, task: AgentTask): AgentTask[] {
@@ -439,52 +532,72 @@ function insertAfter(tasks: AgentTask[], afterId: string, task: AgentTask): Agen
   return i < 0 ? [...tasks, task] : [...tasks.slice(0, i + 1), task, ...tasks.slice(i + 1)];
 }
 
-const withYou = (d: StepDetail, afterId: string, task: AgentTask): StepDetail => ({
+/** Aufgaben des Menschen einfügen; `afterId` null = an den Anfang. */
+const withYou = (d: StepDetail, ...inserts: [afterId: string | null, task: AgentTask][]): StepDetail => ({
   ...d,
   workers: [...d.workers, YOU],
-  tasks: insertAfter(d.tasks, afterId, task),
+  tasks: inserts.reduce((list, [afterId, task]) => (afterId === null ? [task, ...list] : insertAfter(list, afterId, task)), d.tasks),
 });
 
 const NEW_DETAIL: Record<Exclude<StageId, '02'>, StepDetail> & { '02gaps': StepDetail; '02accept': StepDetail } = {
   ...STEP_DETAIL,
   start: {
     ...STEP_DETAIL.start,
-    title: 'Produktpass anlegen – Ausgangsbasis wählen',
+    title: '01 Pass konfigurieren',
     hubTitle: 'Workflowmanagement',
-    hubSublabel: 'Template · Produkt · Prozessinstanz',
+    hubSublabel: 'Ausgangsbasis · Zweck · Module',
     workersLabel: 'Services & Mensch',
     dataLabel: 'Bestand',
     workers: [
       { id: 'catalog', label: 'Template-Service', sublabel: 'eigene & offizielle Templates', kind: 'service' },
-      { id: 'pdm', label: 'PDM-Konnektor', sublabel: 'CONTACT · angebunden', kind: 'service' },
       { id: 'trigger', label: 'Workflow-Trigger', sublabel: 'Prozessinstanz', kind: 'service' },
       YOU,
     ],
     data: [
       { id: 'templates', label: 'Template-Katalog', sublabel: 'Struktur & Zugriffsklassen', icon: 'layers' },
-      { id: 'pdmdata', label: 'Produkte', sublabel: 'PDM · Revisionen & Freigaben', icon: 'database' },
-      { id: 'readiness', label: 'DPP-Readiness', sublabel: 'Katalog · Anbindungen · Bereitstellung', icon: 'check' },
+      { id: 'dpps', label: 'Bestehende DPPs', sublabel: 'Konfigurationen zur Wiederverwendung', icon: 'doc' },
     ],
     tasks: [
-      { id: 'P01', agent: 'catalog', text: 'Template-Katalog laden', sources: ['templates'], tag: 'Templates', tagTone: 'info' },
-      USER_TASKS.template,
-      { id: 'P02', agent: 'pdm', text: 'Produkte ohne Produktpass aus dem PDM abrufen', sources: ['pdmdata'], tag: 'PDM', tagTone: 'info' },
-      USER_TASKS.product,
-      { id: 'P03', agent: 'pdm', text: 'Stammdaten des gewählten Produkts übernehmen', sources: ['pdmdata'], tag: 'PDM', tagTone: 'info' },
-      { id: 'P04', agent: 'trigger', text: 'Vorhandene DPP-Readiness übernehmen und Prozessinstanz starten', sources: ['readiness'], tag: 'Workflow', tagTone: 'ok' },
+      { id: 'P01', agent: 'catalog', text: 'Template-Katalog und bestehende DPPs laden', sources: ['templates', 'dpps'], tag: 'Templates', tagTone: 'info' },
+      USER_TASKS.configure,
+      { id: 'P05', agent: 'trigger', text: 'Pass-Entwurf anlegen (Konfiguration v1, Status Entwurf)', sources: ['templates'], tag: 'Entwurf', tagTone: 'neutral' },
     ],
   },
+  binding: withYou(STEP_DETAIL.binding, ['P02', USER_TASKS.product]),
   '01': withYou(
-    { ...STEP_DETAIL['01'], data: STEP_DETAIL['01'].data.map((n) => (n.id === 'pdm' ? { ...n, sublabel: `PDM · ${NEW_PRODUCT.name}` } : n)) },
-    'R09',
-    USER_TASKS.classify,
+    {
+      ...STEP_DETAIL['01'],
+      title: '03 Regularien abgleichen',
+      data: STEP_DETAIL['01'].data.map((n) => (n.id === 'pdm' ? { ...n, sublabel: `PDM · ${NEW_PRODUCT.name}` } : n)),
+    },
+    ['R09', USER_TASKS.matching],
   ),
-  '02gaps': withYou(STEP_DETAIL['02'], 'D11', USER_TASKS.complete),
-  '02accept': withYou(STEP_DETAIL['02'], 'D11', USER_TASKS.accept),
-  '03': withYou(STEP_DETAIL['03'], 'N04', USER_TASKS.send),
-  '04': withYou(STEP_DETAIL['04'], 'Q06', USER_TASKS.release),
-  '06': withYou(STEP_DETAIL['06'], 'C05', USER_TASKS.review),
-  '07': withYou(STEP_DETAIL['07'], 'S02', USER_TASKS.publish),
+  '02gaps': withYou({ ...STEP_DETAIL['02'], title: '04 Datenverfügbarkeit prüfen' }, ['D11', USER_TASKS.complete]),
+  '02accept': withYou({ ...STEP_DETAIL['02'], title: '04 Datenverfügbarkeit erneut prüfen' }, ['D11', USER_TASKS.accept]),
+  '03': withYou({ ...STEP_DETAIL['03'], title: '05 Datenlücken schließen – Nachforderung' }, ['N04', USER_TASKS.send]),
+  '04': {
+    ...STEP_DETAIL['04'],
+    title: '04 Datenqualität und Plausibilität prüfen',
+    // Ohne Zahlen der X-200: die Werte der X-300 stehen in den Befunden und rechts.
+    tasks: STEP_DETAIL['04'].tasks.map((t) =>
+      t.id === 'Q02' ? { ...t, text: 'Einheiten harmonisiert', bold: undefined } : t.id === 'Q05' ? { ...t, text: 'Berechnungen durchgeführt (z. B. Gesamtmasse)' } : t,
+    ),
+  },
+  '06': withYou({ ...STEP_DETAIL['06'], title: '06 Pass erzeugen', resultCards: undefined }, [null, USER_TASKS.create]),
+  review: withYou(STEP_DETAIL.review, ['A03', USER_TASKS.approve]),
+  '07': withYou({ ...STEP_DETAIL['07'], title: '08 Veröffentlichen' }, [null, USER_TASKS.publish]),
+  sharing: withYou(STEP_DETAIL.sharing, ['T01', USER_TASKS.share]),
+  published: {
+    ...STEP_DETAIL.published,
+    title: 'Produktpass bereitgestellt (simulierte Veröffentlichung)',
+    tasks: [
+      { agent: 'registry', text: 'EU-Registry-Anmeldung simuliert – keine Registry-Kennung', sources: ['registry'], tag: 'simuliert', tagTone: 'neutral' },
+      { agent: 'hosting', text: 'Pass-Seite und QR-Code erreichbar', sources: ['service', 'carrier'], tag: 'Hosting', tagTone: 'ok' },
+      { agent: 'access', text: 'Zugriffstest bestanden: öffentliche Sicht ohne geschützte Felder', sources: ['service'], tag: 'Zugriff', tagTone: 'info' },
+      { agent: 'monitoring', text: 'Kennzeichnung am Produkt als eigene Produktionsaufgabe offen', tag: 'Kennzeichnung', tagTone: 'warn' },
+    ],
+    banner: 'Bereitstellung abgeschlossen – EU-Registry simuliert, kein Produktivstatus',
+  },
 };
 
 /**
@@ -512,6 +625,17 @@ const NEW_START_WORKSPACE: StepWorkspace = {
   note: 'Sie legen den Produktpass selbst an: Die Agenten bereiten jeden Schritt vor, Sie wählen, prüfen und geben frei. „Produktpass anlegen“ oben rechts startet den Ablauf.',
 };
 
+/** Abschluss im neuen Pass: bereitgestellt, Registry simuliert – nie „registriert“. */
+const NEW_PUBLISHED_WORKSPACE: StepWorkspace = {
+  ...STEP_WORKSPACE.published,
+  headline: {
+    text: 'Bereitstellung abgeschlossen (simuliert)',
+    sub: 'Pass-Seite und QR-Code sind erreichbar. Die EU-Registry-Anmeldung ist simuliert – kein Produktivstatus.',
+    tone: 'info',
+  },
+};
+
 export function workspaceFor(run: Pick<WorkflowDemoState, 'scenario'>, stage: StageId): StepWorkspace {
-  return run.scenario === 'newPassport' && stage === 'start' ? NEW_START_WORKSPACE : STEP_WORKSPACE[stage];
+  if (run.scenario !== 'newPassport') return STEP_WORKSPACE[stage];
+  return stage === 'start' || stage === 'binding' ? NEW_START_WORKSPACE : stage === 'published' ? NEW_PUBLISHED_WORKSPACE : STEP_WORKSPACE[stage];
 }

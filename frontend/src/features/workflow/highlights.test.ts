@@ -4,7 +4,7 @@ import { createHighlights, submodelFill } from './create';
 import { datasetFor } from './integration/mock';
 import { integrationHighlights } from './integration/view';
 import { publishedRun } from './passport';
-import { exceptionHighlights, trustHighlights } from './quality';
+import { trustHighlights } from './quality';
 import { REG_ASSESSMENT as A } from './regulatory/mock';
 import { lightCounts, regHighlights } from './regulatory/view';
 import { shareHighlights } from './share';
@@ -33,17 +33,9 @@ describe('Kennzahlen je Kapitel', () => {
     expect(conflicts.value).toBe(String(d.consolidatedAttributes.filter((a) => a.status === 'conflicting').length));
   });
 
-  it('Trust: eskalierte Abweichung erscheint als „in Klärung“, sonst als „geklärt“', () => {
-    expect(trustHighlights(runTo('conflict', 4))[1]).toMatchObject({ value: '1', label: 'Abweichung in Klärung', light: 'red' });
+  it('Trust: Abweichungen erscheinen als „geklärt“', () => {
     expect(trustHighlights(publishedRun())[1]).toMatchObject({ light: 'green' });
     expect(trustHighlights(publishedRun())[1].label).toMatch(/geklärt$/);
-  });
-
-  it('Abweichung prüfen: Abweichung und festgelegter Wert aus den Befunden K01/K04', () => {
-    const [deviation, alternatives, decided] = exceptionHighlights(runTo('conflict', 4));
-    expect(deviation.value).toMatch(/kg/);
-    expect(alternatives.value).toBe('2');
-    expect(decided.value).toMatch(/kg/);
   });
 
   it('Create: befüllte Felder summieren die Teilmodelle', () => {

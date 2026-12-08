@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui/Icon';
 import { DetailPanel } from './DetailPanel';
 import { IntroSlot } from './IntroSlot';
-import { controlView, introProgress, stageView } from './presentation';
+import { dppSteps } from './dppProgress';
+import { controlView, introProgress, openTask, stageView } from './presentation';
 import { ProductWorkspace } from './ProductWorkspace';
 import { WorkflowProgress } from './WorkflowProgress';
 import { useWorkflow } from './useWorkflow';
@@ -11,18 +12,19 @@ import type { Scenario, StageId } from './types';
 
 const SCENARIOS: { id: Scenario; label: string }[] = [
   { id: 'happy', label: 'DPP Readiness' },
-  { id: 'conflict', label: 'Fachlicher Konflikt' },
   { id: 'newPassport', label: 'Neuen Produktpass anlegen' },
 ];
 
 export function WorkflowCockpit() {
-  const { state, control, togglePause, skip, select, setMode, reset, confirm } = useWorkflow('happy');
+  const { state, control, togglePause, skip, select, setMode, reset, confirm, decide } = useWorkflow('happy');
   const { run, show } = state;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const ctl = controlView(state);
   const view = stageView(state, run.selectedStep);
   // Bereitstellungsoption ist nur wählbar, solange Share (Stufe 07) bereit, aber nicht gestartet ist.
-  const modeOpen = stageView(state, '07').mode === 'ready';
+  // Beim neuen Pass zusätzlich, solange die Veröffentlichung (08) noch nicht gestartet ist.
+  const modeOpen = stageView(state, '07').mode === 'ready' || openTask(state)?.userTask === 'publish';
+  const dpp = run.scenario === 'newPassport' ? dppSteps(state) : undefined;
   // Eine Stufe, die auf eine Aufgabe des Menschen wartet, gilt in der Fortschrittsliste als laufend.
   const awaitingInput = show.phase === 'awaiting_input';
   const runningStage = show.phase === 'running' || awaitingInput ? show.stage : null;
@@ -109,10 +111,17 @@ export function WorkflowCockpit() {
       </div>
 
       <div className="wf-grid">
-        <WorkflowProgress state={run} runningStage={runningStage} paused={show.paused} awaitingInput={awaitingInput} onSelect={selectStep} />
+        <WorkflowProgress state={run} runningStage={runningStage} paused={show.paused} awaitingInput={awaitingInput} dppSteps={dpp} onSelect={selectStep} />
         <div className={`wf-slot${intro.agents ? ' is-shown' : ''}`}>
           {intro.agents ? (
-            <DetailPanel key={`${run.runId}-${run.selectedStep}`} stage={run.selectedStep} run={run} view={view} />
+            <DetailPanel key={`${run.runId}-${run.selectedStep}`} stage={run.selectedStep}
+              run={run}
+              view={view}
+              onConfirm={confirm}
+              onDecide={decide}
+              modeOpen={modeOpen}
+              onMode={setMode}
+            />
           ) : (
             <IntroSlot no={2} icon="robot" title="Agenten bei der Arbeit">
               {run.scenario === 'newPassport'
@@ -123,7 +132,7 @@ export function WorkflowCockpit() {
         </div>
         <div className={`wf-slot${intro.results ? ' is-shown' : ''}`}>
           {intro.results ? (
-            <ProductWorkspace stage={run.selectedStep} run={run} view={view} modeOpen={modeOpen} onMode={setMode} onConfirm={confirm} />
+            <ProductWorkspace stage={run.selectedStep} run={run} view={view} modeOpen={modeOpen && run.scenario !== 'newPassport'} onMode={setMode} />
           ) : (
             <IntroSlot no={3} icon="clipboard" title="Ergebnisse">
               Hier erscheinen die Ergebnisse, sobald die ersten vorliegen.

@@ -81,7 +81,7 @@ describe('Einführung beim ersten Durchlauf', () => {
 
 describe('Demo überspringen', () => {
   const skip = (s: CockpitState) => cockpitReducer(s, { type: 'skip' });
-  const scenarios: Scenario[] = ['happy', 'conflict', 'newPassport'];
+  const scenarios: Scenario[] = ['happy', 'newPassport'];
 
   it.each(scenarios)('%s: alle Schritte sofort abgeschlossen, gleiches Ergebnis wie der moderierte Ablauf', (sc) => {
     const skipped = skip(initCockpit(sc));
@@ -218,20 +218,16 @@ describe('Vollständiger Ablauf bis zur finalen DPP-Ansicht', () => {
     expect(stageView(s, 'published').mode).toBe('done');
   });
 
-  it('Neuen Produktpass anlegen: Schritt 00 (Template, Produkt), Nachforderung 03, erneuter Durchlauf von 02, neun Aufgaben', () => {
+  it('Neuen Produktpass anlegen: DPP-Pfad 01–09 mit Nachforderung, erneutem Datenabgleich und zehn Entscheidungen', () => {
     const { s, stages, tasks } = fullRun('newPassport');
-    expect(stages).toEqual(['start', '01', '02', '03', '02', '04', '06', '07']);
-    expect(tasks).toEqual(['template', 'product', 'classify', 'complete', 'send', 'accept', 'release', 'review', 'publish']);
+    expect(stages).toEqual(['start', 'binding', '01', '02', '03', '02', '04', '06', 'review', '07', 'sharing']);
+    expect(tasks).toEqual(['configure', 'product', 'matching', 'complete', 'send', 'accept', 'create', 'approve', 'publish', 'share']);
     expect(s.run.activeStep).toBe('published');
     expect(s.run.input.confirmed).toEqual(tasks);
   });
 
-  it('Fachlicher Konflikt: Ausnahmezweig 05 und erneute Prüfung 04', () => {
-    expect(fullRun('conflict').stages).toEqual(['01', '02', '04', '05', '04', '06', '07']);
-  });
-
   it('jede Stufe hat To-dos, sodass ein Klick immer sichtbar arbeitet', () => {
-    for (const st of ['01', '02', '03', '04', '05', '06', '07'] as const) expect(STEP_DETAIL[st].tasks.length).toBeGreaterThan(0);
+    for (const st of ['01', '02', '03', '04', '06', '07'] as const) expect(STEP_DETAIL[st].tasks.length).toBeGreaterThan(0);
   });
 });
 
@@ -271,11 +267,11 @@ describe('Aufgaben des Menschen (Neuen Produktpass anlegen)', () => {
     expect(controlView(initCockpit('newPassport'))).toMatchObject({ label: 'Produktpass anlegen', kind: 'start' });
   });
 
-  it('Schritt 00 ist eine eigene Stufe und hält zuerst bei der Wahl der Ausgangsbasis', () => {
+  it('der Einstieg ist eine eigene Stufe und hält zuerst bei der Konfiguration (01)', () => {
     const s = atFirstTask();
     expect(s.show.stage).toBe('start');
     expect(s.run.activeStep).toBe('start');
-    expect(openTask(s)?.userTask).toBe('template');
+    expect(openTask(s)?.userTask).toBe('configure');
   });
 
   it('der Ablauf hält ohne Timer an der Aufgabe; Klick, Takt und falsche Aufgabe ändern nichts', () => {
@@ -295,33 +291,48 @@ describe('Aufgaben des Menschen (Neuen Produktpass anlegen)', () => {
     expect(s.run.selectedStep).toBe('start');
     const v = stageView(s, 'start');
     const tasks = detailFor(s.run, 'start').tasks;
-    const idx = tasks.findIndex((t) => t.userTask === 'template');
+    const idx = tasks.findIndex((t) => t.userTask === 'configure');
     expect(v.mode).toBe('live');
     expect(v.states[idx]).toBe('input');
     expect(v.states.filter((x) => x === 'done')).toHaveLength(idx);
   });
 
-  it('nach Ausgangsbasis und Produkt schließt Schritt 00 ab und wartet auf „Nächster Schritt“', () => {
+  it('01 und 02 sind getrennte Stufen: nach der Konfiguration folgt „Nächster Schritt“, dann die Produktwahl', () => {
     let s = play(confirmOpen(atFirstTask())).state;
+    expect(s.show.phase).toBe('awaiting_next');
+    expect(s.run.activeStep).toBe('binding');
+    expect(s.run.input.confirmed).toEqual(['configure']);
+    s = play(click(s)).state;
+    expect(s.show.stage).toBe('binding');
     expect(openTask(s)?.userTask).toBe('product');
     s = play(confirmOpen(s)).state;
-    expect(s.show.phase).toBe('awaiting_next');
     expect(s.run.activeStep).toBe('01');
-    expect(s.run.input.confirmed).toEqual(['template', 'product']);
-    expect(s.run.input.setup).toMatchObject({ templateId: 'tpl-ev-x200', productId: 'BAT-00300' });
-    expect(openTask(play(click(s)).state)?.userTask).toBe('classify');
+    expect(s.run.input.setup).toMatchObject({ start: 'template', templateId: 'tpl-ev-x200', productId: 'BAT-00300', instanceId: 'X300-P-0001' });
+    expect(openTask(play(click(s)).state)?.userTask).toBe('matching');
   });
 
-  it('Befunde der Agenten in Schritt 00 zeigen das gewählte Produkt', () => {
-    const s = play(confirmOpen(play(confirmOpen(atFirstTask())).state)).state;
-    const p03 = detailFor(s.run, 'start').tasks.find((t) => t.id === 'P03')!;
-    expect(todoDetails(p03, s.run)?.summary).toBe('Battery X-300 übernommen');
+  it('Befunde der Produktwahl zeigen das gewählte Produkt', () => {
+    const s = until('matching');
+    const p03 = detailFor(s.run, 'binding').tasks.find((t) => t.id === 'P03')!;
+    expect(todoDetails(p03, s.run)?.summary).toBe('Battery X-300 gebunden · keine Dublette');
+  });
+
+  it('08 und 09 sind getrennte Stufen: Teilen folgt nach der Veröffentlichung', () => {
+    const s = until('share');
+    expect(s.show.stage).toBe('sharing');
+    expect(s.run.status['07']).toBe('completed');
+    expect(detailFor(s.run, '07').tasks.some((t) => t.userTask === 'share')).toBe(false);
+    expect(detailFor(s.run, 'sharing').tasks.map((t) => t.id)).toEqual(['T01', 'U10', 'T02']);
   });
 
   it('passt das Template nicht zur Einstufung, verlangt die Prüfung ein passendes; „Überspringen“ übernimmt es', () => {
     const industrial = OWN_TEMPLATES.find((t) => t.category === 'industrial')!;
-    let s = cockpitReducer(atFirstTask(), { type: 'confirm', task: 'template', input: { setup: templateSetup(industrial) } });
-    s = until('classify', play(s).state);
+    let s = cockpitReducer(atFirstTask(), {
+      type: 'confirm',
+      task: 'configure',
+      input: { setup: { ...defaultInput('configure')!.setup, ...templateSetup(industrial) } },
+    });
+    s = until('matching', play(s).state);
     expect(templateFit(s.run)).toMatchObject({ fits: false, category: 'ev' });
     s = play(confirmOpen(s)).state;
     expect(templateFit(s.run).fits).toBe(true);
@@ -335,8 +346,20 @@ describe('Aufgaben des Menschen (Neuen Produktpass anlegen)', () => {
     expect(todoDetails(task, s.run)?.findings[0].value).toBe('DOC-SI-77');
   });
 
-  it('Bereitstellungsoption ist gesperrt, solange die Freigabe der Veröffentlichung aussteht', () => {
-    const s = until('publish');
-    expect(cockpitReducer(s, { type: 'setMode', mode: 'make' })).toBe(s);
+  it('Bereitstellungsoption ist wählbar, bis die Veröffentlichung startet, danach gesperrt', () => {
+    const atPublish = until('publish');
+    expect(cockpitReducer(atPublish, { type: 'setMode', mode: 'make' }).run.publishing.mode).toBe('make');
+    const atShare = until('share');
+    expect(cockpitReducer(atShare, { type: 'setMode', mode: 'make' })).toBe(atShare);
+  });
+
+  it('„Änderungen anfordern“ hält die Freigabe offen; erst „Freigeben“ setzt den Ablauf fort', () => {
+    const s = until('approve');
+    const asked = cockpitReducer(s, { type: 'decide', decision: 'changes', comment: 'Prüfberichte nachreichen' });
+    expect(openTask(asked)?.userTask).toBe('approve');
+    expect(asked.run.input.approvals.map((a) => a.decision)).toEqual(['changes']);
+    expect(cockpitReducer(until('publish'), { type: 'decide', decision: 'reject', comment: 'x y z' }).run.input.approvals).toEqual(
+      until('publish').run.input.approvals,
+    );
   });
 });

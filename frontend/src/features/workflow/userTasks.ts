@@ -1,79 +1,76 @@
-import { DATASET_FULL, datasetFor, MANUAL_ATTRIBUTE, SUPPLIER_GAPS } from './integration/mock';
+import { DEFAULT_CONFIG, effectiveTemplate, ENVIRONMENT_LABEL, EXISTING_DPPS, manifestHash, moduleById, readiness, regulatoryMatch, setupCategory, START_LABEL, structureCoverage } from './dppPath';
+import { NEW_PRODUCT, PDM_PRODUCTS, pdmProductById, pdmSelectable } from './fixtures';
+import { datasetFor, MANUAL_ATTRIBUTE, SUPPLIER_GAPS } from './integration/mock';
 import type { ConsolidatedDataset } from './integration/model';
 import { fmtValue } from './integration/view';
 import { MODE_LABEL } from './publishing';
-import { CATEGORY_LABEL, fmtDate } from './regulatory/model';
+import { CATEGORY_LABEL, fmtDate, type BatteryCategory } from './regulatory/model';
 import { assessmentFor, REG_ASSESSMENT } from './regulatory/mock';
 import type { TodoView } from './regulatory/view';
 import { REQUEST, REQUESTED } from './request';
-import { NEW_PRODUCT, PDM_PRODUCTS, pdmProductById, pdmSelectable } from './fixtures';
-import {
-  DEFAULT_TEMPLATE_ID,
-  OFFICIAL_TEMPLATES,
-  OWN_TEMPLATES,
-  TEMPLATE_STATUS_LABEL,
-  templateById,
-  templateStats,
-  usable,
-  type PassTemplate,
-} from './templates';
-import type { BatteryCategory } from './regulatory/model';
+import { OFFICIAL_TEMPLATES, OWN_TEMPLATES, TEMPLATE_STATUS_LABEL, templateById, templateStats, usable, type PassTemplate } from './templates';
 import type { AgentTask, PassSetup, StageId, TaskInput, UserTaskId, WorkflowDemoState } from './types';
 
 /**
- * Aufgaben des Menschen im Szenario „Neuen Produktpass anlegen“: Die Agenten bereiten vor,
- * der Ablauf hält an der Aufgabe an, bis sie bestätigt ist. Hier stehen Zuordnung, Vorgaben
- * für „Überspringen“ und die Befunde (Details) der erledigten Aufgaben.
+ * Aufgaben des Menschen im Szenario „Neuen Produktpass anlegen“ (DPP-Pfad 01–09): Das System
+ * bereitet vor, der Ablauf hält an der Aufgabe, bis sie bestätigt ist. Hier stehen Zuordnung,
+ * Vorgaben für „Überspringen“ und die Befunde (Details) der erledigten Aufgaben.
  */
 
 export const USER_TASK_STAGE: Record<UserTaskId, StageId> = {
-  template: 'start',
-  product: 'start',
-  classify: '01',
+  configure: 'start',
+  product: 'binding',
+  matching: '01',
   complete: '02',
   send: '03',
   accept: '02',
-  release: '04',
-  review: '06',
+  create: '06',
+  approve: 'review',
   publish: '07',
+  share: 'sharing',
 };
 
 /** Reihenfolge der Aufgaben im Ablauf (auch für die Anzeige erledigter Aufgaben je Schritt). */
-export const USER_TASK_ORDER: readonly UserTaskId[] = ['template', 'product', 'classify', 'complete', 'send', 'accept', 'release', 'review', 'publish'];
+export const USER_TASK_ORDER: readonly UserTaskId[] = ['configure', 'product', 'matching', 'complete', 'send', 'accept', 'create', 'approve', 'publish', 'share'];
 
 /** Vorschlag für die manuelle Eingabe; wird nur beim Überspringen automatisch eingesetzt. */
 export const SAFETY_REF_SUGGESTION = 'SI-0300 Sicherheitshinweise, Rev. 01';
 
-/** Mindestlänge einer manuell erfassten Dokumentreferenz. */
+/** Mindestlänge einer manuell erfassten Dokumentreferenz bzw. eines Freigabekommentars. */
 export const MIN_MANUAL_LENGTH = 3;
 
 export const isOpenUserTask = (task: AgentTask | undefined, run: WorkflowDemoState): task is AgentTask & { userTask: UserTaskId } =>
   !!task?.userTask && !run.input.confirmed.includes(task.userTask);
 
-/** Ausgangsbasis aus einem Katalog-Template. */
+/** Ausgangsbasis aus einem Katalog-Template (ersetzt Import und Kopie). */
 export const templateSetup = (t: PassTemplate): Partial<PassSetup> => ({
-  source: 'template',
+  start: 'template',
   templateId: t.id,
   templateName: t.name,
   templateCategory: t.category,
   importFile: undefined,
   importSummary: undefined,
+  copyFrom: undefined,
 });
 
 /** Eingaben, mit denen „Überspringen“ eine Aufgabe bestätigt. */
 export function defaultInput(task: UserTaskId, run?: WorkflowDemoState): TaskInput | undefined {
   switch (task) {
-    case 'template':
-      return { setup: templateSetup(templateById(DEFAULT_TEMPLATE_ID)!) };
-    case 'product':
-      return { setup: { productId: NEW_PRODUCT.id } };
-    case 'classify': {
-      // Passt das gewählte Template nicht zur Einstufung, übernimmt „Überspringen“ das passende.
+    case 'configure':
+      return { setup: { ...DEFAULT_CONFIG, ...templateSetup(templateById(DEFAULT_CONFIG.templateId)!) } };
+    case 'product': {
+      const p = pdmProductById(NEW_PRODUCT.id)!;
+      return { setup: { productId: p.id, instanceId: p.instanceId } };
+    }
+    case 'matching': {
+      // Passt die Ausgangsbasis nicht zur Einstufung, übernimmt „Überspringen“ das passende Template.
       const fit = run ? templateFit(run) : undefined;
       return fit && !fit.fits && fit.alternatives[0] ? { setup: templateSetup(fit.alternatives[0]) } : undefined;
     }
     case 'complete':
       return { manual: { [MANUAL_ATTRIBUTE]: SAFETY_REF_SUGGESTION } };
+    case 'share':
+      return { shares: [] };
     default:
       return undefined;
   }
@@ -84,19 +81,31 @@ export const productChosen = (run: WorkflowDemoState) => run.scenario !== 'newPa
 
 /** Für die gewählte Kategorie nutzbare Templates (eigene vor offiziellen). */
 export const templatesFor = (category: BatteryCategory | undefined) =>
-  [...OWN_TEMPLATES, ...OFFICIAL_TEMPLATES].filter((t) => usable(t) && t.category === category);
+  [...OWN_TEMPLATES, ...OFFICIAL_TEMPLATES].filter((t) => usable(t) && !t.outdated && t.category === category);
 
-/** Passt das gewählte Template bzw. der Import zur Einstufung aus Schritt 01? */
+/**
+ * Passt die Ausgangsbasis zur Einstufung aus 03? „Von Grund auf“ passt immer – die Baseline
+ * entsteht dort aus den Regeln. Template, Kopie und Import müssen zur Kategorie passen.
+ */
 export function templateFit(run: WorkflowDemoState) {
   const category = assessmentFor(run.scenario).productContext.category;
   const setup = run.input.setup;
-  const fits = !!setup && !!category && setup.templateCategory === category;
+  const fits = !!setup && !!category && (setup.start === 'scratch' || setupCategory(setup) === category);
   return { setup, category, fits, alternatives: fits ? [] : templatesFor(category) };
 }
 
-const categoryLabel = (c: string | undefined) => (c && c in CATEGORY_LABEL ? CATEGORY_LABEL[c as BatteryCategory] : 'nicht erkannt');
+export const categoryLabel = (c: string | undefined) => (c && c in CATEGORY_LABEL ? CATEGORY_LABEL[c as BatteryCategory] : 'nicht erkannt');
 
-/** Befunde der Agenten-To-dos in Schritt 00 (P01–P04). */
+/** Kurzbezeichnung der Ausgangsbasis. */
+export function basisText(setup: Partial<PassSetup> | undefined): string {
+  if (!setup?.start) return '–';
+  if (setup.start === 'scratch') return START_LABEL.scratch.title;
+  if (setup.start === 'copy') return `Kopie der Konfiguration von ${EXISTING_DPPS.find((d) => d.id === setup.copyFrom)?.name ?? '–'}`;
+  if (setup.importFile) return `Import: ${setup.templateName ?? setup.importFile}`;
+  return effectiveTemplate(setup)?.name ?? setup.templateName ?? '–';
+}
+
+/** Befunde der System-To-dos in 01/02 (P01–P04). */
 export function setupViewsFor(run: WorkflowDemoState): Record<string, TodoView> {
   const stats = templateStats();
   const setup = run.input.setup;
@@ -107,9 +116,10 @@ export function setupViewsFor(run: WorkflowDemoState): Record<string, TodoView> 
       findings: [
         { label: 'Eigene Templates', value: OWN_TEMPLATES.map((t) => `${t.name} (${TEMPLATE_STATUS_LABEL[t.status]})`).join(' · ') },
         { label: 'Offizieller Katalog', value: `${OFFICIAL_TEMPLATES.length} Templates importierbar`, tone: 'info' },
+        { label: 'Bestehende DPPs', value: EXISTING_DPPS.map((d) => `${d.name} v${d.version}`).join(' · ') },
         { label: 'Struktur', value: `${stats.submodels} Teilmodelle · ${stats.elements} Datenelemente` },
       ],
-      summary: `${OWN_TEMPLATES.length} eigene Templates geladen`,
+      summary: `${OWN_TEMPLATES.length} eigene Templates und ${EXISTING_DPPS.length} bestehender DPP geladen`,
     },
     P02: {
       findings: PDM_PRODUCTS.map((p) => ({
@@ -123,15 +133,25 @@ export function setupViewsFor(run: WorkflowDemoState): Record<string, TodoView> 
       findings: product
         ? [
             { label: 'Produkt', value: `${product.name} · ${product.id}`, tone: 'ok' },
-            { label: 'Revision', value: product.revision },
-            { label: 'Chemie · Kapazität', value: `${product.chemistry} · ${product.capacity}` },
+            { label: 'Revision', value: `${product.revision} · ${product.bomStatus}` },
+            { label: 'Einzelbatterie', value: product.instanceId ? `${product.instanceId} (ERP/MES)` : 'noch nicht erzeugt' },
+            { label: 'Dublettenprüfung', value: 'kein bestehender DPP für diese Produktidentität', tone: 'ok' },
           ]
         : [{ label: 'Produkt', value: 'noch nicht gewählt', tone: 'warn' }],
-      summary: product ? `${product.name} übernommen` : 'wartet auf Ihre Auswahl',
+      summary: product ? `${product.name} gebunden · keine Dublette` : 'wartet auf Ihre Auswahl',
+    },
+    P05: {
+      findings: setup
+        ? [
+            { label: 'Entwurf', value: `${setup.name} · Konfiguration v1`, tone: 'ok' },
+            { label: 'Status', value: 'Entwurf – noch keine Aussage zur Konformität' },
+          ]
+        : [{ label: 'Entwurf', value: 'wartet auf Ihre Konfiguration', tone: 'warn' }],
+      summary: setup ? 'Entwurf angelegt' : 'wartet auf Ihre Konfiguration',
     },
     P04: {
       findings: [
-        { label: 'Template', value: setup?.templateName ?? '–' },
+        { label: 'Ausgangsbasis', value: basisText(setup) },
         { label: 'Readiness', value: 'Anforderungskatalog, Anbindungen und Bereitstellung aus der Battery X-200' },
       ],
       summary: 'Prozessinstanz gestartet',
@@ -147,24 +167,6 @@ export const confirmedIn = (run: WorkflowDemoState, stage: StageId): UserTaskId[
 
 const attr = (d: ConsolidatedDataset, target: string) => d.consolidatedAttributes.find((a) => a.targetAttribute === target);
 
-/** Masse je kWh, gerundet auf eine Nachkommastelle – nur wenn beide Werte vorliegen. */
-function massPerKwh(d: ConsolidatedDataset): number | undefined {
-  const m = attr(d, 'battery.mass')?.value;
-  const c = attr(d, 'battery.ratedCapacity')?.value;
-  return typeof m === 'number' && typeof c === 'number' && c ? Math.round((m / c) * 10) / 10 : undefined;
-}
-
-/** Vergleich mit dem Vorgängerprodukt (Battery X-200) als Plausibilitätshinweis, keine Prüfregel. */
-export function predecessorComparison(run: WorkflowDemoState) {
-  const now = massPerKwh(datasetFor(run));
-  const before = massPerKwh(DATASET_FULL);
-  return {
-    name: REG_ASSESSMENT.productContext.name,
-    now: now === undefined ? '–' : fmtValue(now, 'kg/kWh'),
-    before: before === undefined ? '–' : fmtValue(before, 'kg/kWh'),
-  };
-}
-
 /** Unterschiede im Anforderungsumfang gegenüber dem Vorgängerprodukt (Status je Anforderung). */
 export function catalogDiff(run: WorkflowDemoState): string[] {
   const base = new Map(REG_ASSESSMENT.requirements.map((r) => [r.id, r.status]));
@@ -176,44 +178,47 @@ export function catalogDiff(run: WorkflowDemoState): string[] {
 /** Befunde der erledigten Aufgaben (Details in der Mitte). */
 export function userTaskViewsFor(run: WorkflowDemoState): Record<string, TodoView> {
   const a = assessmentFor(run.scenario);
-  const p = a.productContext;
   const d = datasetFor(run);
-  const diff = catalogDiff(run);
-  const manual = run.input.manual[MANUAL_ATTRIBUTE];
-  const supplied = SUPPLIER_GAPS.map((t) => attr(d, t)).filter((x) => x !== undefined);
-  const cmp = predecessorComparison(run);
   const setup = run.input.setup;
   const product = pdmProductById(setup?.productId);
-  const fit = templateFit(run);
+  const manual = run.input.manual[MANUAL_ATTRIBUTE];
+  const supplied = SUPPLIER_GAPS.map((t) => attr(d, t)).filter((x) => x !== undefined);
+  const m = regulatoryMatch(run);
+  const sc = structureCoverage(run);
+  const r = readiness(run);
+  const approval = run.input.approvals.find((x) => x.decision === 'approve');
   return {
     U01: {
       findings: setup
         ? [
-            { label: setup.source === 'import' ? 'Importierter Datensatz' : 'Template', value: setup.templateName, tone: 'ok' },
-            { label: 'Kategorie laut Template', value: categoryLabel(setup.templateCategory) },
-            ...(setup.importSummary ? [{ label: 'Struktur', value: setup.importSummary }] : []),
+            { label: 'Ausgangsbasis', value: basisText(setup), tone: 'ok' },
+            { label: 'Name · Zweck', value: `${setup.name} · ${setup.purpose}` },
+            { label: 'Module', value: setup.modules.map((id) => moduleById(id)?.label ?? id).join(', ') || 'keine' },
+            { label: 'Umgebung', value: ENVIRONMENT_LABEL[setup.environment] },
           ]
-        : [{ label: 'Ausgangsbasis', value: 'noch nicht gewählt', tone: 'warn' }],
-      summary: setup?.source === 'import' ? 'Von Ihnen importiert' : 'Von Ihnen gewählt',
+        : [{ label: 'Konfiguration', value: 'noch nicht gewählt', tone: 'warn' }],
+      summary: 'Von Ihnen konfiguriert · Entwurf angelegt',
     },
     U02: {
       findings: product
         ? [
             { label: 'Produkt', value: `${product.name} · ${product.id}`, tone: 'ok' },
             { label: 'Revision', value: `${product.revision} · freigegeben` },
+            { label: 'Einzelbatterie', value: setup?.instanceId ?? 'noch nicht erzeugt' },
             { label: 'Quelle', value: 'PDM (CONTACT)' },
           ]
         : [{ label: 'Produkt', value: 'noch nicht gewählt', tone: 'warn' }],
-      summary: 'Von Ihnen gewählt',
+      summary: 'Von Ihnen bestätigt',
     },
     U03: {
       findings: [
-        { label: 'Kategorie', value: p.category ? CATEGORY_LABEL[p.category] : 'nicht bestimmbar', tone: 'ok' },
+        { label: 'Kategorie', value: categoryLabel(m.category), tone: 'ok' },
         { label: 'Anforderungskatalog', value: `${a.catalogVersion} · ${a.requirements.length} Anforderungen`, tone: 'ok' },
-        { label: 'Template', value: fit.setup ? `${fit.setup.templateName} · ${fit.fits ? 'passt' : 'passt nicht'}` : '–', tone: fit.fits ? 'ok' : 'warn' },
-        { label: `Unterschied zu ${REG_ASSESSMENT.productContext.name}`, value: diff.length ? diff.join(', ') : 'keiner im Anforderungsumfang' },
+        { label: 'Strukturabdeckung', value: `${sc.value} (${sc.covered} von ${sc.total} Pflichtfeldern)`, tone: 'ok' },
+        { label: 'Granularität', value: m.granularity },
+        { label: 'Bedingt – in Klärung', value: String(m.counts.conditional), tone: m.counts.conditional ? 'warn' : 'ok' },
       ],
-      summary: 'Von Ihnen bestätigt',
+      summary: 'Von Ihnen übernommen · Konfiguration geprüft',
     },
     U04: {
       findings: [
@@ -235,21 +240,30 @@ export function userTaskViewsFor(run: WorkflowDemoState): Record<string, TodoVie
     },
     U07: {
       findings: [
-        { label: 'Geprüfte Datenpunkte', value: String(d.coverage.total) },
-        { label: `Masse je kWh (${cmp.name})`, value: `${cmp.now} (${cmp.before})` },
+        { label: 'Pflichtdaten verfügbar', value: `${r.mandatory.ready} von ${r.mandatory.total}` },
+        { label: 'Version', value: '1.0 (Entwurf)' },
       ],
-      summary: 'Von Ihnen freigegeben',
+      summary: 'Von Ihnen ausgelöst',
     },
     U08: {
-      findings: [{ label: 'Öffentliche Sicht', value: 'geprüft', tone: 'ok' }],
-      summary: 'Von Ihnen geprüft · Pass erzeugt',
+      findings: [
+        { label: 'Entscheidung', value: approval ? 'zur Veröffentlichung freigegeben' : 'ausstehend', tone: approval ? 'ok' : 'warn' },
+        { label: 'Prüfsumme der Version', value: approval?.hash ?? manifestHash(run) },
+        { label: 'Vorherige Entscheidungen', value: String(run.input.approvals.filter((x) => x.decision !== 'approve').length) },
+      ],
+      summary: 'Von Ihnen freigegeben',
     },
     U09: {
       findings: [
         { label: 'Bereitstellung', value: MODE_LABEL[run.publishing.mode] },
-        { label: 'Kennung', value: run.product.id },
+        { label: 'Umgebung', value: setup ? ENVIRONMENT_LABEL[setup.environment] : '–' },
+        { label: 'EU-Registry', value: 'simuliert – keine echte Registrierung', tone: 'info' },
       ],
-      summary: 'Von Ihnen freigegeben',
+      summary: 'Von Ihnen gestartet',
+    },
+    U10: {
+      findings: [{ label: 'Genutzte Kanäle', value: run.input.shares.join(', ') || 'keine zusätzlichen' }],
+      summary: 'Von Ihnen abgeschlossen',
     },
   };
 }

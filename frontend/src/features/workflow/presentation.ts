@@ -3,9 +3,10 @@ import { detailFor } from './fixtures';
 import { stageReached } from './graph';
 import { integrationViewsFor } from './integration/mock';
 import { createViewsFor } from './create';
+import { reviewViewsFor } from './dppPath';
 import { trustViewsFor } from './quality';
 import { requestViewsFor } from './request';
-import { shareViewsFor } from './share';
+import { sharingViewsFor, shareViewsFor } from './share';
 import { regTodoViewsFor } from './regulatory/mock';
 import type { TodoView } from './regulatory/view';
 import type { TaskState } from './tasks';
@@ -59,7 +60,8 @@ export type CockpitAction =
   | { type: 'reset'; scenario?: Scenario }
   | { type: 'select'; stage: StageId }
   | { type: 'setMode'; mode: PublishingMode }
-  | { type: 'confirm'; task: UserTaskId; input?: TaskInput };
+  | { type: 'confirm'; task: UserTaskId; input?: TaskInput }
+  | { type: 'decide'; decision: 'changes' | 'reject'; comment: string };
 
 const ADVANCE = { type: 'advance' } as const;
 
@@ -71,13 +73,15 @@ export function initCockpit(scenario: Scenario = 'happy'): CockpitState {
 }
 
 /**
- * Detailbefunde eines To-dos (Stufe 00 im neuen Pass: P01–P04, Stufe 01: R01–R09, 02: D01–D12, 03: N01–N07, 04: Q01–Q07,
- * 05: K01–K05, 06: C01–C05, 07: S01–S06, Aufgaben des Menschen: U01–U09; je nach Datenstand des Runs).
+ * Detailbefunde eines To-dos (Einstieg im neuen Pass: P01–P04, Prüfen & Freigeben: A01–A04, Teilen: T01–T02, Stufe 01: R01–R09, 02: D01–D12, 03: N01–N07, 04: Q01–Q07,
+ * 06: C01–C05, 07: S01–S06, Aufgaben des Menschen: U01–U09; je nach Datenstand des Runs).
  */
 export function todoDetails(task: AgentTask, run: WorkflowDemoState): TodoView | undefined {
   if (!task.id) return undefined;
   const id = task.id;
   switch (id[0]) {
+    case 'A':
+      return reviewViewsFor(run)[id];
     case 'P':
       return setupViewsFor(run)[id];
     case 'R':
@@ -87,12 +91,13 @@ export function todoDetails(task: AgentTask, run: WorkflowDemoState): TodoView |
     case 'N':
       return requestViewsFor(run)[id];
     case 'Q':
-    case 'K':
       return trustViewsFor(run)[id];
     case 'C':
       return createViewsFor(run)[id];
     case 'S':
       return shareViewsFor(run)[id];
+    case 'T':
+      return sharingViewsFor(run)[id];
     case 'U':
       return userTaskViewsFor(run)[id];
     default:
@@ -227,11 +232,16 @@ export function cockpitReducer(s: CockpitState, action: CockpitAction): CockpitS
       return run === s.run ? s : { ...s, run };
     }
     case 'setMode':
-      // Bereitstellungsoption nur vor dem Start von Stufe 07 wählbar.
-      if (s.run.activeStep !== '07' || s.show.phase === 'running' || s.show.phase === 'awaiting_input') return s;
+      // Bereitstellungsoption nur vor dem Start von Stufe 07 bzw. solange die Veröffentlichung noch nicht gestartet ist.
+      if (s.run.activeStep !== '07' || s.show.phase === 'running') return s;
+      if (s.show.phase === 'awaiting_input' && openTask(s)?.userTask !== 'publish') return s;
       return { ...s, run: workflowReducer(s.run, action) };
     case 'confirm':
       return confirm(s, action.task, action.input);
+    case 'decide':
+      // Nur während der offenen Freigabe; die Stufe bleibt bei der Aufgabe stehen.
+      if (openTask(s)?.userTask !== 'approve') return s;
+      return { ...s, run: workflowReducer(s.run, action) };
     default:
       return s;
   }

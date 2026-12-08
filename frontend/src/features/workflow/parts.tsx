@@ -44,3 +44,18 @@ export function EventLog({ events }: { events: WorkflowEvent[] }) {
     </ol>
   );
 }
+
+/** Anteil als Balken mit Text (z. B. Strukturabdeckung, Data Readiness); nie als Konformitätsnachweis. */
+export function Meter({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
+  const pct = max ? Math.round((value / max) * 100) : 0;
+  return (
+    <div className="wf-meter">
+      <span className="wf-meter__label">
+        {label} <strong>{text}</strong>
+      </span>
+      <span className="wf-meter__track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={text}>
+        <span className="wf-meter__fill" style={{ transform: `scaleX(${pct / 100})` }} />
+      </span>
+    </div>
+  );
+}

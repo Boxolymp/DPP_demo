@@ -4,18 +4,17 @@ import { datasetFor } from './integration/mock';
 import { COVERAGE_LABEL, COVERAGE_ORDER } from './integration/model';
 import { COVERAGE_LIGHT, coverageText, fmtValue, PCF_STATUS_LABEL } from './integration/view';
 import type { StageView } from './presentation';
-import { exceptionHighlights, trustHighlights, trustVerdict, trustViewsFor } from './quality';
+import { trustHighlights, trustVerdict, trustViewsFor } from './quality';
 import { Amp, doneChecker, Findings as TaskFindings, KV, Lead, Question, ResultColumn, Verdict } from './ResultColumn';
 import type { TodoView } from './regulatory/view';
 import type { WorkflowDemoState } from './types';
 
 /**
- * Rechte Spalte des Kapitels Trust, geordnet nach den Fragen eines Kunden zur Datenqualität.
- * Stufe 04 (Qualität & Plausibilität prüfen) endet mit dem Fazit zur Freigabe, Stufe 05
- * (Abweichung prüfen) mit dem Fazit zur Entscheidung. Sichtbar ist je Frage die Kurzantwort;
- * die Details sind dieselben Befunde wie unter „Details“ in der Mitte (Q01–Q07, K01–K05).
- * Ampel = Datenstatus wie bei Connect (Grün in Ordnung, Gelb offen, Grau Berechnung folgt,
- * Rot blockiert bzw. nicht eindeutig).
+ * Rechte Spalte des Kapitels Trust (Stufe 04, Qualität & Plausibilität prüfen), geordnet nach
+ * den Fragen eines Kunden zur Datenqualität; endet mit dem Fazit zur Freigabe. Sichtbar ist je
+ * Frage die Kurzantwort; die Details sind dieselben Befunde wie unter „Details“ in der Mitte
+ * (Q01–Q07). Ampel = Datenstatus wie bei Connect (Grün in Ordnung, Gelb offen, Grau Berechnung
+ * folgt, Rot blockiert).
  */
 
 const QUALITY_BLOCKS = [
@@ -27,13 +26,7 @@ const QUALITY_BLOCKS = [
   { id: 'verdict', title: 'Fazit: Freigabe für den Produktpass?', dependsOnTodoIds: ['Q07'] },
 ] as const;
 
-const EXCEPTION_BLOCKS = [
-  { id: 'conflict', title: 'Worum geht die Abweichung?', dependsOnTodoIds: ['K01'] },
-  { id: 'evidence', title: 'Welche Belege gibt es?', dependsOnTodoIds: ['K02', 'K03'] },
-  { id: 'decision', title: 'Fazit: Ist die Abweichung entschieden?', dependsOnTodoIds: ['K04', 'K05'] },
-] as const;
-
-const TASKS = [...STEP_DETAIL['04'].tasks, ...STEP_DETAIL['05'].tasks];
+const TASKS = STEP_DETAIL['04'].tasks;
 
 const Findings = ({ views, ids }: { views: Record<string, TodoView>; ids: readonly string[] }) => (
   <TaskFindings views={views} ids={ids} tasks={TASKS} />
@@ -46,7 +39,7 @@ const EMPTY_TEXT: Record<StageView['mode'], string> = {
   done: '',
 };
 
-function QualityResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
+export function TrustResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
   const done = doneChecker(detailFor(run, '04').tasks, view);
   const d = datasetFor(run);
   const views = trustViewsFor(run);
@@ -138,7 +131,7 @@ function QualityResult({ run, view }: { run: WorkflowDemoState; view: StageView 
     plausibility: (
       <Question
         summary={
-          <Lead light={v.escalated.length ? 'red' : conflicts.length ? 'yellow' : 'green'}>
+          <Lead light={conflicts.length ? 'yellow' : 'green'}>
             {done('Q05') && mass && (
               <>
                 Gesamtmasse <strong>{fmtValue(mass.value, mass.unit)}</strong> berechnet
@@ -146,18 +139,9 @@ function QualityResult({ run, view }: { run: WorkflowDemoState; view: StageView 
               </>
             )}
             {done('Q06') &&
-              (v.escalated.length
-                ? `${v.escalated.length} Abweichung nicht eindeutig (${v.escalated.join(', ')}) – Klärung durch den Fachbereich.`
-                : conflicts.length
-                  ? [
-                      v.decided.length ? `${v.decided.join(', ')} vom Fachbereich entschieden` : '',
-                      conflicts.length > v.decided.length
-                        ? `${conflicts.length - v.decided.length} ${conflicts.length - v.decided.length === 1 ? 'Abweichung' : 'Abweichungen'} über die führende Quelle geklärt`
-                        : '',
-                    ]
-                      .filter(Boolean)
-                      .join(', ') + ' – Alternativen dokumentiert.'
-                  : 'alle Werte plausibel.')}
+              (conflicts.length
+                ? `${conflicts.length} ${conflicts.length === 1 ? 'Abweichung' : 'Abweichungen'} über die führende Quelle geklärt – Alternativen dokumentiert.`
+                : 'alle Werte plausibel.')}
           </Lead>
         }
       >
@@ -187,9 +171,8 @@ function QualityResult({ run, view }: { run: WorkflowDemoState; view: StageView 
           rows={[
             { label: 'Datensatz', value: d.datasetVersion },
             { label: 'Geprüft gegen', value: `Anforderungskatalog ${d.catalogVersion}` },
-            ...(v.escalated.length ? [{ label: 'In Klärung', value: <Amp light="red">{v.escalated.join(', ')}</Amp> }] : []),
             ...(v.pending.length ? [{ label: 'Wird nachgeliefert', value: v.pending.join(', ') }] : []),
-            { label: 'Weiter mit', value: v.escalated.length ? '„Abweichung prüfen“ (Fachbereich)' : '04 Create – DPP erzeugen' },
+            { label: 'Weiter mit', value: '04 Create – DPP erzeugen' },
           ]}
         />
       </Verdict>
@@ -198,56 +181,4 @@ function QualityResult({ run, view }: { run: WorkflowDemoState; view: StageView 
   return (
     <ResultColumn blocks={QUALITY_BLOCKS} content={content} done={done} view={view} emptyIcon="shield" emptyText={EMPTY_TEXT} highlights={trustHighlights(run)} />
   );
-}
-
-function ExceptionResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
-  const done = doneChecker(detailFor(run, '05').tasks, view);
-  const views = trustViewsFor(run);
-  const deviation = views.K01?.findings.find((f) => f.label === 'Abweichung')?.value;
-  const decided = views.K04?.findings.find((f) => f.label === 'Festgelegter Wert')?.value;
-
-  const content: Record<(typeof EXCEPTION_BLOCKS)[number]['id'], ReactNode> = {
-    conflict: (
-      <Question
-        summary={
-          <Lead light="yellow">
-            {views.K01?.summary}
-            {deviation ? ` – Abweichung ${deviation}.` : '.'}
-          </Lead>
-        }
-      >
-        <Findings views={views} ids={['K01']} />
-      </Question>
-    ),
-    evidence: (
-      <Question
-        summary={
-          <Lead light={done('K03') ? 'green' : 'yellow'}>
-            {views.K02?.summary}
-            {done('K03') ? `; ${views.K03?.summary}.` : ' – Beleg wird geprüft.'}
-          </Lead>
-        }
-      >
-        <Findings views={views} ids={['K02', 'K03'].filter(done)} />
-      </Question>
-    ),
-    decision: (
-      <Verdict
-        light={done('K04') ? 'green' : 'yellow'}
-        question="Ist die Abweichung entschieden?"
-        answer={done('K04') ? 'Ja' : 'Noch nicht'}
-        statement={done('K04') ? `Gültiger Wert: ${decided} – ${done('K05') ? 'Entscheidung protokolliert; ' : ''}weiter mit erneuter Prüfung.` : 'Der Fachbereich prüft die Belege.'}
-      >
-        <Findings views={views} ids={['K04', 'K05'].filter(done)} />
-        <p className="wf-reg__scope">Keine direkte Veröffentlichung aus dem Ausnahmezweig – nach der Entscheidung folgt die erneute Qualitätsprüfung.</p>
-      </Verdict>
-    ),
-  };
-  return (
-    <ResultColumn blocks={EXCEPTION_BLOCKS} content={content} done={done} view={view} emptyIcon="users" emptyText={EMPTY_TEXT} highlights={exceptionHighlights(run)} />
-  );
-}
-
-export function TrustResult({ stage, run, view }: { stage: '04' | '05'; run: WorkflowDemoState; view: StageView }) {
-  return stage === '04' ? <QualityResult run={run} view={view} /> : <ExceptionResult run={run} view={view} />;
 }

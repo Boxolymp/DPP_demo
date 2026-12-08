@@ -42,20 +42,14 @@ describe('Fortschrittsnavigation – progressive Hauptschritte', () => {
   });
 
   it('Nachforderung (X-300): Hauptschritt 02 bleibt offen bis nach Nachforderung und erneutem Durchlauf', () => {
-    expect(statuses(runTo('newPassport', 3))[1]).toBe('active'); // 03 bereit
-    expect(statuses(runTo('newPassport', 3), '03')[1]).toBe('active'); // 03 läuft – keine eigene Zeile
-    expect(statuses(runTo('newPassport', 4))[1]).toBe('active'); // zurück zu 02
-    expect(statuses(runTo('newPassport', 5))).toEqual(['completed', 'completed', 'pending', 'pending', 'pending']);
-  });
-
-  it('Konflikt: Hauptschritt 03 bleibt offen bis zur dokumentierten Entscheidung und erneuten Prüfung', () => {
-    expect(statuses(runTo('conflict', 4))[2]).toBe('active');
-    expect(statuses(runTo('conflict', 5))[2]).toBe('active');
-    expect(statuses(runTo('conflict', 6))[2]).toBe('completed');
+    expect(statuses(runTo('newPassport', 4))[1]).toBe('active'); // 03 bereit
+    expect(statuses(runTo('newPassport', 4), '03')[1]).toBe('active'); // 03 läuft – keine eigene Zeile
+    expect(statuses(runTo('newPassport', 5))[1]).toBe('active'); // zurück zu 02
+    expect(statuses(runTo('newPassport', 6))).toEqual(['completed', 'completed', 'pending', 'pending', 'pending']);
   });
 
   it('Status- und Ansagetext: "In Bearbeitung" nur, solange tatsächlich gearbeitet wird', () => {
-    const ready = runTo('newPassport', 3);
+    const ready = runTo('newPassport', 4);
     const [, waiting] = progressSteps(ready, null);
     expect(stepStateText(waiting, false)).toBe('Wartet auf Fortsetzung');
     const [, running] = progressSteps(ready, '03');

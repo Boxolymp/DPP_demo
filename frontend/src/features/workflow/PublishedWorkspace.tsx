@@ -1,5 +1,5 @@
 import { Icon } from '../../components/ui/Icon';
-import { productFor, STEP_WORKSPACE } from './fixtures';
+import { STEP_WORKSPACE, productFor, workspaceFor } from './fixtures';
 import { EventLog, Rows } from './parts';
 import { isLocalOnly, passportUrl, publicRoot } from './passport';
 import { ACCESS, CHANNELS, channelText, channelTone, isPublished, publishingRows } from './publishing';
@@ -98,7 +98,7 @@ function PassportQr({ state }: { state: WorkflowDemoState }) {
 }
 
 function SuccessBox({ state }: { state: WorkflowDemoState }) {
-  const ws = STEP_WORKSPACE.published;
+  const ws = workspaceFor(state, 'published');
   if (!isPublished(state) || !ws.headline) return null;
   return (
     <div className="wf-success">

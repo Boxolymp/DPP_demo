@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DemoNote, Logo } from '../../app/shell/AppShell';
 import { Icon } from '../../components/ui/Icon';
-import { saveFile } from '../../lib/download';
+import { copyText, saveFile } from '../../lib/download';
 import {
   LEVEL_ORDER,
   PASSPORTS,
@@ -24,28 +24,6 @@ import { QrCode, qrSvgMarkup } from './QrCode';
  */
 
 type Tab = 'dpp' | 'history';
-
-/**
- * Zwischenablage; über http (z. B. Smartphone im lokalen Netz) fehlt die Clipboard-API,
- * dann über ein kurz eingefügtes Textfeld.
- */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const field = document.createElement('textarea');
-    field.value = text;
-    field.setAttribute('readonly', '');
-    field.style.position = 'fixed';
-    field.style.opacity = '0';
-    document.body.appendChild(field);
-    field.select();
-    const ok = document.execCommand('copy');
-    field.remove();
-    return ok;
-  }
-}
 
 function Section({ section, open, onToggle }: { section: PassportSection; open: boolean; onToggle: () => void }) {
   const bodyId = `pp-sec-${section.id}`;

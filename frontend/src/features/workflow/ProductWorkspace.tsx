@@ -8,16 +8,18 @@ import { PublishedTab } from './PublishedWorkspace';
 import { CreateResult } from './CreateResult';
 import { RegulatoryResult } from './RegulatoryResult';
 import { RequestResult } from './RequestResult';
+import { ReviewResult } from './ReviewResult';
+import { SharingResult } from './SharingResult';
 import { SetupResult } from './SetupResult';
-import { TaskSlot } from './ResultColumn';
+import { DppFacts } from './DppFacts';
+import { FactsSlot } from './ResultColumn';
 import { ShareResult } from './ShareResult';
 import { TrustResult } from './TrustResult';
 import type { PublishingMode, StageId, WorkflowDemoState } from './types';
 import { PanelNo } from './IntroSlot';
-import { UserTaskCard, type ConfirmTask } from './UserTaskCard';
 import { productChosen } from './userTasks';
 
-const HEAD_ICON: Partial<Record<StageId, IconName>> = { start: 'layers', '01': 'scale', '02': 'database', '03': 'truck', '04': 'shield', '05': 'users', '07': 'globe' };
+const HEAD_ICON: Partial<Record<StageId, IconName>> = { start: 'layers', binding: 'box', sharing: 'link', '01': 'scale', '02': 'database', '03': 'truck', '04': 'shield', review: 'shield', '07': 'globe' };
 
 const PENDING_TEXT: Record<StageView['mode'], string> = {
   preview: 'Vorschau – Ergebnisse liegen erst nach Ausführung dieses Schritts vor.',
@@ -32,7 +34,6 @@ export function ProductWorkspace({
   view,
   modeOpen,
   onMode,
-  onConfirm,
 }: {
   stage: StageId;
   run: WorkflowDemoState;
@@ -40,8 +41,6 @@ export function ProductWorkspace({
   /** Bereitstellungsoption wählbar (Share bereit, nicht gestartet). */
   modeOpen: boolean;
   onMode: (m: PublishingMode) => void;
-  /** Aufgabe des Menschen bestätigen (Szenario „Neuen Produktpass anlegen“). */
-  onConfirm: ConfirmTask;
 }) {
   const ws = workspaceFor(run, stage);
   const [tab, setTab] = useState(0);
@@ -63,19 +62,23 @@ export function ProductWorkspace({
         <span className="wf-panel__context">{productChosen(run) ? run.product.name : 'Produkt noch nicht gewählt'}</span>
       </header>
 
-      <TaskSlot.Provider value={<UserTaskCard stage={stage} run={run} view={view} onConfirm={onConfirm} />}>
-      {stage === 'start' && run.scenario === 'newPassport' ? (
-        <SetupResult run={run} view={view} onConfirm={onConfirm} />
+      <FactsSlot.Provider value={<DppFacts stage={stage} run={run} view={view} />}>
+      {(stage === 'start' || stage === 'binding') && run.scenario === 'newPassport' ? (
+        <SetupResult run={run} view={view} />
       ) : stage === '01' ? (
         <RegulatoryResult run={run} view={view} />
       ) : stage === '02' ? (
         <IntegrationResult run={run} view={view} />
       ) : stage === '03' ? (
         <RequestResult run={run} view={view} />
-      ) : stage === '04' || stage === '05' ? (
-        <TrustResult stage={stage} run={run} view={view} />
+      ) : stage === '04' ? (
+        <TrustResult run={run} view={view} />
       ) : stage === '06' ? (
         <CreateResult run={run} view={view} modeOpen={modeOpen} onMode={onMode} />
+      ) : stage === 'sharing' ? (
+        <SharingResult run={run} view={view} />
+      ) : stage === 'review' ? (
+        <ReviewResult run={run} view={view} />
       ) : stage === '07' ? (
         <ShareResult run={run} view={view} modeOpen={modeOpen} onMode={onMode} />
       ) : (
@@ -160,7 +163,7 @@ export function ProductWorkspace({
           </div>
         </div>
       )}
-      </TaskSlot.Provider>
+      </FactsSlot.Provider>
     </section>
   );
 }

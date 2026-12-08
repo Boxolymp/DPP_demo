@@ -1,6 +1,8 @@
+import { manifestHash } from './dppPath';
 import { pdmProductById, productFor } from './fixtures';
 import { assessmentFor } from './regulatory/mock';
 import type {
+  ApprovalDecision,
   PublishingMode,
   Scenario,
   StageId,
@@ -18,48 +20,61 @@ export type WorkflowAction =
   | { type: 'setMode'; mode: PublishingMode }
   | { type: 'advance' }
   /** Aufgabe des Menschen bestätigt (Szenario „Neuen Produktpass anlegen“), ggf. mit Eingaben. */
-  | { type: 'confirm'; task: UserTaskId; input?: TaskInput };
+  | { type: 'confirm'; task: UserTaskId; input?: TaskInput }
+  /** 07 Review & Approve: Änderungen anfordern oder ablehnen (mit Begründung); Freigabe über `confirm`. */
+  | { type: 'decide'; decision: Exclude<ApprovalDecision, 'approve'>; comment: string };
 
 /** Ereignis je bestätigter Aufgabe: Meldung und Ergänzung (nach Übernahme der Eingaben). */
 function confirmEvent(task: UserTaskId, s: WorkflowDemoState, templateChanged: boolean): [string, string] {
   const setup = s.input.setup;
   switch (task) {
-    case 'template':
-      return setup?.source === 'import'
-        ? ['Datensatz importiert', `${setup.importFile ?? setup.templateName} · Struktur übernommen, Werte nicht · durch Sie`]
-        : ['Template gewählt', `${setup?.templateName ?? '–'} · durch Sie`];
+    case 'configure':
+      return ['Pass-Entwurf konfiguriert', `${setup?.name ?? '–'} · Konfiguration v1 · Status Entwurf · durch Sie`];
     case 'product': {
       const p = pdmProductById(setup?.productId);
-      return ['Produkt aus dem PDM gewählt', `${p ? `${p.name} · ${p.revision}` : '–'} · durch Sie`];
+      return ['Produkt gebunden', `${p ? `${p.name} · ${p.revision}` : '–'}${setup?.instanceId ? ` · ${setup.instanceId}` : ''} · durch Sie`];
     }
-    case 'classify':
+    case 'matching':
       return templateChanged
-        ? ['Einstufung bestätigt, Template angepasst', `${setup?.templateName ?? '–'} · durch Sie`]
-        : ['Einstufung bestätigt', 'Template und Anforderungskatalog übernommen · durch Sie'];
+        ? ['Regulatorische Baseline übernommen, Template angepasst', `${setup?.templateName ?? '–'} · durch Sie`]
+        : ['Regulatorische Baseline übernommen', 'Konfiguration geprüft · durch Sie'];
+    case 'approve':
+      return ['Zur Veröffentlichung freigegeben', `Version 1.0 · Prüfsumme ${manifestHash(s)} · durch Sie`];
+    case 'share':
+      return ['Teilen abgeschlossen', s.input.shares.length ? `${s.input.shares.join(', ')} · durch Sie` : 'keine zusätzlichen Kanäle · durch Sie'];
     default:
       return CONFIRM_EVENT[task];
   }
 }
 
-const CONFIRM_EVENT: Record<Exclude<UserTaskId, 'template' | 'product' | 'classify'>, [string, string]> = {
-  complete: ['Angaben ergänzt, Nachforderung gestartet', 'manuelle Erfassung protokolliert · durch Sie'],
+const CONFIRM_EVENT: Record<'complete' | 'send' | 'accept' | 'create' | 'publish', [string, string]> = {
+  complete: ['Datenlücke bearbeitet, Nachforderung gestartet', 'manuelle Erfassung protokolliert · durch Sie'],
   send: ['Anfrage freigegeben und gesendet', 'Supplier Portal · durch Sie'],
   accept: ['Lieferantenwerte übernommen', 'geprüft · durch Sie'],
-  release: ['Datenstand freigegeben', 'durch Sie'],
-  review: ['Öffentliche Sicht geprüft', 'durch Sie'],
-  publish: ['Veröffentlichung freigegeben', 'durch Sie'],
+  create: ['DPP-Erzeugung ausgelöst', 'Version 1.0 · durch Sie'],
+  publish: ['Veröffentlichung gestartet', 'Pilot · Registry simuliert · durch Sie'],
 };
 
-/** Ausnahmezweige starten offen; nicht genutzte werden am Ende "nicht benötigt" (Spec §4). */
+const DECISION_EVENT: Record<Exclude<ApprovalDecision, 'approve'>, string> = {
+  changes: 'Änderungen angefordert',
+  reject: 'Version abgelehnt',
+};
+
+/** Der Ausnahmezweig 03 startet offen; nicht genutzt wird er am Ende "nicht benötigt" (Spec §4). */
 const INITIAL_STATUS: Record<StepId, StepStatus> = {
+  binding: 'pending',
   '01': 'pending',
   '02': 'pending',
   '03': 'pending',
   '04': 'pending',
-  '05': 'pending',
   '06': 'pending',
+  review: 'pending',
   '07': 'pending',
+  sharing: 'pending',
 };
+
+/** Stufen, die nur „Neuen Produktpass anlegen“ durchläuft; sonst am Ende „nicht benötigt“. */
+const NEW_ONLY: readonly StepId[] = ['binding', 'review', 'sharing'];
 
 let runSeq = 0;
 let eventSeq = 0;
@@ -110,7 +125,6 @@ export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
     },
     // Neuer Zelllieferant S-21: zwei Datenpunkte liefert er erst auf Nachforderung (Stufe 03).
     openGaps: isNew ? 2 : 0,
-    openConflicts: scenario === 'conflict' ? 1 : 0,
     qualityGatePassed: false,
     releaseGranted: false,
     aasSchemaPassed: false,
@@ -123,7 +137,7 @@ export function initWorkflow(scenario: Scenario = 'happy'): WorkflowDemoState {
       verification: 'pending',
     },
     events: events(['start', 'Prozessinstanz initialisiert', isNew ? 'Produktpass anlegen · Ausgangsbasis offen' : `${product.name} · Prozessinstanz`, 'info']),
-    input: { confirmed: [], manual: {} },
+    input: { confirmed: [], manual: {}, approvals: [], shares: [] },
     simulated: true,
   };
 }
@@ -157,13 +171,28 @@ export function workflowReducer(state: WorkflowDemoState, action: WorkflowAction
       const next: WorkflowDemoState = {
         ...state,
         input: {
+          ...state.input,
           confirmed: [...state.input.confirmed, action.task],
           manual: { ...state.input.manual, ...action.input?.manual },
+          shares: action.input?.shares ?? state.input.shares,
           ...(setup ? { setup } : {}),
         },
       };
+      if (action.task === 'approve') {
+        next.input.approvals = [...state.input.approvals, { decision: 'approve', comment: '', hash: manifestHash(next) }];
+      }
       const [message, detail] = confirmEvent(action.task, next, !!prev && !!patch?.templateId && patch.templateId !== prev.templateId);
       return { ...next, events: [...state.events, ...events([state.activeStep, message, detail])] };
+    }
+
+    case 'decide': {
+      if (state.scenario !== 'newPassport' || state.input.confirmed.includes('approve') || !action.comment.trim()) return state;
+      const record = { decision: action.decision, comment: action.comment.trim(), hash: manifestHash(state) };
+      return {
+        ...state,
+        input: { ...state.input, approvals: [...state.input.approvals, record] },
+        events: [...state.events, ...events([state.activeStep, DECISION_EVENT[action.decision], `${record.comment} · durch Sie`, 'warning'])],
+      };
     }
 
     default:
@@ -191,14 +220,19 @@ function go(
 function advance(state: WorkflowDemoState): WorkflowDemoState {
   switch (state.activeStep) {
     case 'start':
+      // Neuer Pass: nach der Konfiguration (01) folgt die Produktwahl (02) als eigene Stufe.
+      if (state.scenario === 'newPassport') {
+        return go(state, {}, { binding: 'active' }, 'binding', events(['start', 'Pass-Entwurf angelegt', `${state.input.setup?.name ?? 'Entwurf'} · Konfiguration v1`]));
+      }
+      return go(state, {}, { '01': 'active' }, '01', events(['01', 'DPP-Prozess ausgelöst', 'Neues Produkt · Marktfreigabe']));
+
+    case 'binding':
       return go(
         state,
         {},
-        { '01': 'active' },
+        { binding: 'completed', '01': 'active' },
         '01',
-        state.scenario === 'newPassport'
-          ? events(['01', 'Produktpass-Anlage gestartet', `${state.product.name} · ${state.input.setup?.templateName ?? 'ohne Template'}`])
-          : events(['01', 'DPP-Prozess ausgelöst', 'Neues Produkt · Marktfreigabe']),
+        events(['01', 'Produktpass-Anlage gestartet', `${state.product.name} · ${state.input.setup?.name ?? 'Entwurf'}`]),
       );
 
     case '01': {
@@ -247,19 +281,7 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         ),
       );
 
-    case '04': {
-      if (state.openConflicts > 0) {
-        return go(
-          state,
-          {},
-          { '04': 'active', '05': 'active' },
-          '05',
-          events(
-            ['04', 'Nicht eindeutiger Konflikt erkannt', 'Gehäusemasse PDM ↔ Lieferant', 'warning'],
-            ['05', 'Eskalation an Fachbereich', 'Abweichung prüfen · Mensch', 'info'],
-          ),
-        );
-      }
+    case '04':
       return go(
         state,
         { qualityGatePassed: true, releaseGranted: true },
@@ -267,22 +289,18 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         '06',
         events(['04', 'Qualitätsprüfung bestanden', 'alle konfigurierten Prüfregeln · Datenstand freigegeben']),
       );
-    }
-
-    case '05':
-      // Dokumentierte Entscheidung: Konflikt aufgelöst, zurück zu 04.
-      return go(
-        state,
-        { openConflicts: 0 },
-        { '05': 'completed', '04': 'active' },
-        '04',
-        events(
-          ['05', 'Entscheidung dokumentiert', 'belegter Wert 40 kg · PDM Rev. 03'],
-          ['04', 'Erneute Qualitätsprüfung', 'zurück zu „Qualität & Plausibilität prüfen“', 'info'],
-        ),
-      );
 
     case '06':
+      // Neuer Pass: erzeugte Version geht zuerst in die Prüfung & Freigabe (eigene Stufe).
+      if (state.scenario === 'newPassport') {
+        return go(
+          state,
+          { aasSchemaPassed: true, dppVersion: '1.0' },
+          { '06': 'completed', review: 'active' },
+          'review',
+          events(['06', 'Version 1.0 erzeugt', 'Strukturprüfung bestanden · Kandidat bereit zur Prüfung']),
+        );
+      }
       return go(
         state,
         { aasSchemaPassed: true, dppVersion: '1.0' },
@@ -291,10 +309,46 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         events(['06', 'AAS-Struktur erzeugt', 'Strukturprüfung bestanden · DPP v1.0 vorbereitet']),
       );
 
+    case 'review':
+      return go(
+        state,
+        {},
+        { review: 'completed', '07': 'active' },
+        '07',
+        events(['review', 'Freigabe an Version gebunden', 'Version 1.0 · bereit zur Veröffentlichung']),
+      );
+
     case '07': {
       const unused: Partial<Record<StepId, StepStatus>> = {};
       if (state.status['03'] !== 'completed') unused['03'] = 'notRequired';
-      if (state.status['05'] !== 'completed') unused['05'] = 'notRequired';
+      // Neuer Pass: Registry und Datenraum ohne echte externe Bestätigung → „simuliert“ (nie „registriert“);
+      // danach folgt Teilen (09) als eigene Stufe.
+      if (state.scenario === 'newPassport') {
+        return go(
+          state,
+          {
+            publishing: {
+              mode: state.publishing.mode,
+              registry: 'simulated',
+              hosting: 'success',
+              carrier: 'success',
+              dataspace: 'simulated',
+              verification: 'success',
+            },
+          },
+          { '07': 'completed', sharing: 'active', ...unused },
+          'sharing',
+          events(
+            ['07', 'AAS-DPP bereitgestellt', 'Pass-Seite des Demonstrators'],
+            ['07', 'EU-Registry: Registrierung simuliert', 'keine echte Registrierung, keine Registry-Kennung', 'info'],
+            ['07', 'DPP-URL erzeugt und mit QR-Code verknüpft', 'Data Carrier'],
+            ['07', 'Zugriffstest bestanden', 'öffentliche Sicht ohne geschützte Felder'],
+            ['07', 'Datenraum-Anbindung simuliert', 'optional, Catena-X', 'info'],
+            ['07', 'Version 1.0 bereitgestellt (simulierte Veröffentlichung)', `Revision: ${state.product.revision}`],
+          ),
+        );
+      }
+      for (const id of NEW_ONLY) unused[id] = 'notRequired';
       return go(
         state,
         {
@@ -322,6 +376,15 @@ function advance(state: WorkflowDemoState): WorkflowDemoState {
         ),
       );
     }
+
+    case 'sharing':
+      return go(
+        state,
+        {},
+        { sharing: 'completed' },
+        'published',
+        events(['published', 'Simulierte Veröffentlichung abgeschlossen', `kein Produktivstatus · geteilt: ${state.input.shares.join(', ') || 'keine zusätzlichen Kanäle'}`]),
+      );
 
     case 'published':
       return state; // Übersicht löst keine erneute Publikation aus.

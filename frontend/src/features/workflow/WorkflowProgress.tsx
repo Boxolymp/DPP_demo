@@ -124,6 +124,7 @@ export function WorkflowProgress({
   runningStage,
   paused,
   awaitingInput = false,
+  dppSteps,
   onSelect,
 }: {
   state: WorkflowDemoState;
@@ -131,10 +132,12 @@ export function WorkflowProgress({
   paused: boolean;
   /** Die laufende Stufe hält an einer Aufgabe des Menschen. */
   awaitingInput?: boolean;
+  /** „Neuen Produktpass anlegen“: neun Schritte des DPP-Pfads (statt fünf Kapitel), erscheinen beim Start. */
+  dppSteps?: ProgressStep[];
   onSelect: Select;
 }) {
   const sel = state.selectedStep;
-  const steps = progressSteps(state, runningStage);
+  const steps = dppSteps ?? progressSteps(state, runningStage);
   const visible = steps.filter((s) => s.status !== 'pending');
   const started = state.activeStep !== 'start';
   const published = state.activeStep === 'published';
@@ -183,22 +186,16 @@ export function WorkflowProgress({
       </div>
 
       <div className="wf-steps" ref={listRef}>
-        <ol className="wf-steps__list" aria-label="Kapitel des DPP-Prozesses">
-          {/* Schritt 00 steht immer als Einstieg da: Prüfung, ob für das Produkt ein Produktpass Pflicht ist. */}
+        <ol className={`wf-steps__list${dppSteps ? ' wf-steps__list--compact' : ''}`} aria-label="Kapitel des DPP-Prozesses">
+          {/* Schritt 00 steht immer als Einstieg da; die Schritte danach erscheinen, sobald sie beginnen. */}
           <EventRow
             variant={started ? 'start' : 'ready'}
             no="00"
             stage="start"
-            label={state.scenario === 'newPassport' ? 'Produktpass anlegen' : 'DPP-Pflicht prüfen'}
-            sub={
-              state.scenario !== 'newPassport'
-                ? 'Braucht dieses Produkt einen Produktpass?'
-                : runningStage === 'start' && awaitingInput
-                  ? 'Wartet auf Ihre Eingabe'
-                  : 'Template und Produkt wählen'
-            }
+            label={dppSteps ? 'Produktpass anlegen' : 'DPP-Pflicht prüfen'}
+            sub={dppSteps ? 'Neuer Pass für ein Produkt aus dem PDM' : 'Braucht dieses Produkt einen Produktpass?'}
             icon={started ? 'circleCheck' : 'search'}
-            selected={sel === 'start'}
+            selected={sel === 'start' && !dppSteps?.some((x) => x.status !== 'pending')}
             onSelect={onSelect}
           />
           {visible.map((s) => (
@@ -216,7 +213,7 @@ export function WorkflowProgress({
             <EventRow
               variant="end"
               stage="published"
-              label="Produktpass veröffentlicht"
+              label={state.publishing.registry === 'simulated' ? 'Produktpass bereitgestellt (simuliert)' : 'Produktpass veröffentlicht'}
               icon="qr"
               selected={sel === 'published'}
               onSelect={onSelect}

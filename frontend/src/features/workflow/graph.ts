@@ -3,9 +3,9 @@ import type { StageId, StepId, StepStatus, WorkflowDemoState } from './types';
 
 /**
  * Fortschrittsnavigation der linken Spalte: fünf Kapitel (Hauptschritte) des
- * Happy Path. Ausnahmezweige (03 Daten nachfordern, 05 Abweichung prüfen)
- * erscheinen nicht als eigene Zeile; sie gehören zum Hauptschritt, der sie
- * auslöst, und halten ihn offen, bis sie abgeschlossen sind. Die fachliche
+ * Happy Path. Der Ausnahmezweig 03 (Daten nachfordern) erscheint nicht als
+ * eigene Zeile; er gehört zum Hauptschritt, der ihn auslöst, und hält ihn
+ * offen, bis er abgeschlossen ist. Die fachliche
  * Logik bleibt im Controller; hier wird nur projiziert.
  */
 export interface MainStep {
@@ -19,13 +19,13 @@ export interface MainStep {
   label: string;
   icon: IconName;
   /** Zugehörige Prozessstufen; die erste ist der Hauptschritt selbst, weitere sind Ausnahmezweige. */
-  stages: readonly StepId[];
+  stages: readonly StageId[];
 }
 
 export const MAIN_STEPS: readonly MainStep[] = [
   { no: '01', title: 'Understand', subtitle: 'Klarheit über Anforderungen', label: 'Anforderungen bestimmen', icon: 'clipboard', stages: ['01'] },
   { no: '02', title: 'Connect', subtitle: 'Wissen aus allen Systemen', label: 'Produktdaten zusammenführen', icon: 'layers', stages: ['02', '03'] },
-  { no: '03', title: 'Trust', subtitle: 'Verlässliche Produktdaten', label: 'Qualität & Plausibilität prüfen', icon: 'shield', stages: ['04', '05'] },
+  { no: '03', title: 'Trust', subtitle: 'Verlässliche Produktdaten', label: 'Qualität & Plausibilität prüfen', icon: 'shield', stages: ['04'] },
   { no: '04', title: 'Create', subtitle: 'Ein digitaler Produktpass', label: 'DPP erzeugen', icon: 'gear', stages: ['06'] },
   { no: '05', title: 'Share', subtitle: 'Wissen zugänglich machen', label: 'DPP bereitstellen', icon: 'globe', stages: ['07'] },
 ];
@@ -47,18 +47,19 @@ const REACHED: ReadonlySet<StepStatus> = new Set(['active', 'waiting', 'complete
  * - sichtbar erst, wenn eine seiner Stufen tatsächlich gestartet wurde – der
  *   Abschluss des Vorgängers allein (Folgestufe "bereit") blendet nichts ein;
  * - abgeschlossen erst, wenn der Hauptschritt abgeschlossen ist und kein
- *   Ausnahmezweig mehr offen ist (Rücksprung 03 → 02 bzw. 05 → 04 inklusive).
+ *   Ausnahmezweig mehr offen ist (Rücksprung 03 → 02 inklusive).
  */
 export function progressSteps(run: WorkflowDemoState, runningStage: StageId | null): ProgressStep[] {
-  const st = run.status;
+  // Die fünf Kapitel enthalten nur nummerierte Stufen (kein „start“/„published“).
+  const st = (id: StageId): StepStatus => run.status[id as StepId];
   return MAIN_STEPS.map((m) => {
     const [main, ...branches] = m.stages;
     const running = runningStage !== null && (m.stages as readonly StageId[]).includes(runningStage);
     const started =
       running ||
-      m.stages.some((id) => st[id] === 'completed' || st[id] === 'waiting') ||
-      branches.some((id) => OPEN.has(st[id]));
-    const completed = !running && st[main] === 'completed' && !branches.some((id) => OPEN.has(st[id]));
+      m.stages.some((id) => st(id) === 'completed' || st(id) === 'waiting') ||
+      branches.some((id) => OPEN.has(st(id)));
+    const completed = !running && st(main) === 'completed' && !branches.some((id) => OPEN.has(st(id)));
     const status: ProgressStatus = completed ? 'completed' : started ? 'active' : 'pending';
     return { ...m, status, running };
   });

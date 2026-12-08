@@ -33,9 +33,22 @@ export interface PassTemplate {
   createdAt: string;
   origin: 'own' | 'official';
   contentSpecificationId: string;
+  version: string;
+  /** Rechtsbezug, aus dem die Struktur abgeleitet ist. */
+  legalRef: string;
+  languages: string;
+  /** Vorschlag; verbindlich legt 03 Regulatory Matching die Granularität fest. */
+  granularity: string;
+  /** Letzte fachliche Prüfung des Templates (ISO-Datum). */
+  lastReviewed: string;
   /** Bereits für ein Produkt im Einsatz. */
   usedFor?: string;
+  /** Grund, warum das Template veraltet ist (nicht als konform empfehlen). */
+  outdated?: string;
 }
+
+const BATT = '(EU) 2023/1542, Art. 77 · Anhang XIII';
+const META = { languages: 'DE · EN', granularity: 'Einzelbatterie (item)', legalRef: BATT } as const;
 
 /** Eigene Templates der Organisation (Ausgangsbestand). */
 export const OWN_TEMPLATES: readonly PassTemplate[] = [
@@ -47,6 +60,9 @@ export const OWN_TEMPLATES: readonly PassTemplate[] = [
     createdAt: '2026-11-23',
     origin: 'own',
     contentSpecificationId: 'EV_Feb27_2.0.1',
+    version: '1.0',
+    lastReviewed: '2026-11-23',
+    ...META,
     usedFor: 'Battery X-200',
   },
   {
@@ -57,6 +73,9 @@ export const OWN_TEMPLATES: readonly PassTemplate[] = [
     createdAt: '2026-12-07',
     origin: 'own',
     contentSpecificationId: 'Other_Industrial_Above_2kWh_Feb27_2.0.1',
+    version: '1.0',
+    lastReviewed: '2026-12-07',
+    ...META,
   },
   {
     id: 'tpl-ev-pilot',
@@ -66,14 +85,19 @@ export const OWN_TEMPLATES: readonly PassTemplate[] = [
     createdAt: '2026-06-15',
     origin: 'own',
     contentSpecificationId: 'EV_Pilot_1.0.0',
+    version: '0.9',
+    lastReviewed: '2026-06-15',
+    ...META,
+    granularity: 'Modell',
+    outdated: 'Regelstand vor der Änderung durch (EU) 2025/1561',
   },
 ];
 
 /** Offizielle Templates, die sich in den eigenen Bestand importieren lassen. */
 export const OFFICIAL_TEMPLATES: readonly PassTemplate[] = [
-  { id: 'off-ev', name: 'Batteriepass – Elektrofahrzeugbatterie (Feb 2027)', category: 'ev', status: 'published', createdAt: '2026-12-07', origin: 'official', contentSpecificationId: 'EV_Feb27_2.0.1' },
-  { id: 'off-lmt', name: 'Batteriepass – LV-Batterie (Feb 2027)', category: 'lmt', status: 'published', createdAt: '2026-12-07', origin: 'official', contentSpecificationId: 'LMT_Feb27_2.0.1' },
-  { id: 'off-ind', name: 'Batteriepass – Sonstige Industriebatterie über 2 kWh (Feb 2027)', category: 'industrial', status: 'published', createdAt: '2026-12-07', origin: 'official', contentSpecificationId: 'Other_Industrial_Above_2kWh_Feb27_2.0.1' },
+  { id: 'off-ev', name: 'Batteriepass – Elektrofahrzeugbatterie (Feb 2027)', category: 'ev', status: 'published', createdAt: '2026-12-07', origin: 'official', contentSpecificationId: 'EV_Feb27_2.0.1', version: '2.0.1', lastReviewed: '2026-12-01', ...META },
+  { id: 'off-lmt', name: 'Batteriepass – LV-Batterie (Feb 2027)', category: 'lmt', status: 'published', createdAt: '2026-12-07', origin: 'official', contentSpecificationId: 'LMT_Feb27_2.0.1', version: '2.0.1', lastReviewed: '2026-12-01', ...META },
+  { id: 'off-ind', name: 'Batteriepass – Sonstige Industriebatterie über 2 kWh (Feb 2027)', category: 'industrial', status: 'published', createdAt: '2026-12-07', origin: 'official', contentSpecificationId: 'Other_Industrial_Above_2kWh_Feb27_2.0.1', version: '2.0.1', lastReviewed: '2026-12-01', ...META },
 ];
 
 /** Vorgabe für „Überspringen“: das Template, mit dem die Battery X-200 DPP-ready wurde. */

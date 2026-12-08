@@ -22,12 +22,18 @@ const REQUIRED: Record<(typeof CHANNELS)[number]['key'], 'Pflicht' | 'Optional'>
 };
 
 export const channelLight = (status: ChannelStatus): Light =>
-  status === 'success' ? 'green' : status === 'failed' ? 'red' : status === 'notConfigured' ? 'grey' : 'yellow';
+  status === 'success' ? 'green' : status === 'failed' ? 'red' : status === 'notConfigured' || status === 'simulated' ? 'grey' : 'yellow';
 
 const channel = (run: WorkflowDemoState, key: (typeof CHANNELS)[number]['key']): Finding => {
   const def = CHANNELS.find((c) => c.key === key)!;
   const status = run.publishing[key];
-  return { label: def.row, value: status === 'success' ? channelText(def, status) : `${channelText(def, status)} – Bestätigung steht aus`, tone: channelTone(status) };
+  const text =
+    status === 'success'
+      ? channelText(def, status)
+      : status === 'simulated'
+        ? 'simuliert – keine echte externe Bestätigung'
+        : `${channelText(def, status)} – Bestätigung steht aus`;
+  return { label: def.row, value: text, tone: channelTone(status) };
 };
 
 export function shareViewsFor(run: WorkflowDemoState): Record<string, TodoView> {
@@ -50,7 +56,10 @@ export function shareViewsFor(run: WorkflowDemoState): Record<string, TodoView> 
       summary: run.aasSchemaPassed ? `Struktur geprüft · ${submodels} Teilmodelle` : 'Strukturprüfung ausstehend',
     },
     S03: {
-      findings: [channel(run, 'registry'), { label: 'Registrierte Kennung', value: run.product.id }, { label: 'Umfang', value: 'nur Kennung – der vollständige Pass liegt beim DPP Service' }],
+      findings: [
+        channel(run, 'registry'),
+        { label: 'Registrierte Kennung', value: run.publishing.registry === 'simulated' ? 'keine (Simulation)' : run.product.id },         { label: 'Umfang', value: 'nur Kennung – der vollständige Pass liegt beim DPP Service' },
+      ],
       summary: `EU DPP Registry: ${channelText(CHANNELS[0], run.publishing.registry)}`,
     },
     S04: {
@@ -80,6 +89,13 @@ export interface ShareVerdict {
 
 /** Fazit: Ist der Produktpass veröffentlicht? Erst nach bestätigter Verifikation „Ja“. */
 export function shareVerdict(run: WorkflowDemoState): ShareVerdict {
+  if (isPublished(run) && run.publishing.registry === 'simulated') {
+    return {
+      answer: 'Ja',
+      light: 'green',
+      statement: `Der Produktpass der ${run.product.name}${run.dppVersion ? ` (Version ${run.dppVersion})` : ''} ist bereitgestellt und über URL und QR-Code erreichbar. Die EU-Registry-Anmeldung ist simuliert – kein Produktivstatus.`,
+    };
+  }
   if (isPublished(run)) {
     return {
       answer: 'Ja',
@@ -96,8 +112,43 @@ export function shareHighlights(run: WorkflowDemoState): Highlight[] {
   const active = required.filter((c) => run.publishing[c.key] === 'success').length;
   const published = isPublished(run);
   return [
-    { value: `${active} von ${required.length}`, label: 'Pflichtkanäle aktiv', light: active === required.length ? 'green' : 'yellow' },
+    {
+      value: `${active} von ${required.length}`,
+      label: run.publishing.registry === 'simulated' ? 'Pflichtkanäle aktiv · Registry simuliert' : 'Pflichtkanäle aktiv',
+      light: active === required.length ? 'green' : 'yellow',
+    },
     { value: published ? (run.dppVersion ?? '–') : '–', label: published ? 'veröffentlichte Pass-Version' : 'noch nicht veröffentlicht' },
     { value: String(ACCESS_CLASSES.length), label: 'Zugriffsklassen geregelt' },
   ];
+}
+
+/* --- 09 Teilen (nur „Neuen Produktpass anlegen“) ------------------------------- */
+
+/** Teilen-Kanäle: umgesetzt (aktiv) oder nur vorgesehen. Gesetzliche Zugänge hängen nicht davon ab. */
+export const SHARE_CHANNELS = [
+  { key: 'Link', label: 'Link kopieren', active: true },
+  { key: 'QR-Code', label: 'QR-Code (SVG)', active: true },
+  { key: 'Export', label: 'Export öffentliche Sicht (JSON)', active: true },
+  { key: 'Stakeholder', label: 'Mit Stakeholdern teilen', active: false },
+  { key: 'API', label: 'API-Zugriff', active: false },
+  { key: 'Einbetten', label: 'Einbetten', active: false },
+] as const;
+
+export function sharingViewsFor(run: WorkflowDemoState): Record<string, TodoView> {
+  const active = SHARE_CHANNELS.filter((c) => c.active);
+  const used = run.input.shares;
+  const done = run.input.confirmed.includes('share');
+  return {
+    T01: {
+      findings: SHARE_CHANNELS.map((c) => ({ label: c.label, value: c.active ? 'verfügbar' : 'noch nicht umgesetzt', tone: c.active ? ('ok' as const) : ('neutral' as const) })),
+      summary: `${active.length} Kanäle verfügbar für Version ${run.dppVersion ?? '1.0'}`,
+    },
+    T02: {
+      findings: [
+        { label: 'Genutzt', value: done ? used.join(', ') || 'keine zusätzlichen Kanäle' : 'wartet auf Sie', tone: done ? ('ok' as const) : ('warn' as const) },
+        { label: 'Version', value: run.dppVersion ?? '1.0' },
+      ],
+      summary: done ? 'Teilen protokolliert' : 'wartet auf Ihre Auswahl',
+    },
+  };
 }

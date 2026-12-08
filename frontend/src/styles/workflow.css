@@ -1045,3 +1045,59 @@
 .wf-you__alt legend { padding: 0 4px; font-weight: 650; font-size: 13px; }
 .wf-you__alt label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13.5px; }
 .wf-you__alt input { margin-top: 3px; accent-color: var(--wf-active); }
+
+/* Schritt 00: Entscheidungen in der Mitte, Zusammenfassung rechts */
+.wf-act .wf-you-wrap { max-height: none; overflow: visible; }
+.wf-todo { border: 1px solid var(--wf-border); border-radius: 12px; background: #fff; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.wf-todo h3 { margin: 0; font-size: 16px; }
+.wf-todo ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.wf-todo strong { display: block; }
+.wf-todo small { color: var(--wf-muted); font-size: 12.5px; }
+.wf-todo .wf-tasks__note { margin: 0; padding: 0; }
+.wf-sum { border: 1px solid var(--wf-border); border-radius: 12px; background: #fff; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.wf-sum.is-open { border-style: dashed; background: var(--wf-surface); }
+.wf-sum__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-sum__head h4 { margin: 0; font-size: 14px; }
+.wf-sum .wf-kv { flex: none; }
+.wf-sum p { margin: 0; font-size: 13px; color: var(--wf-muted); }
+
+/* --- DPP-Pfad 01–09 („Neuen Produktpass anlegen“) --- */
+.wf-ps--pending .wf-ps__row { opacity: .55; }
+.wf-ps--pending .wf-ps__row:hover, .wf-ps--pending .wf-ps__row:focus-visible { opacity: .85; }
+
+.wf-status { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--wf-muted); }
+.wf-status li { display: inline-flex; align-items: center; gap: 6px; }
+
+.wf-meter { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.wf-meter__label { display: flex; justify-content: space-between; gap: 8px; color: var(--wf-muted); }
+.wf-meter__label strong { color: var(--wf-text); font-weight: 650; }
+.wf-meter__track { display: block; height: 8px; border-radius: 99px; background: var(--wf-surface); border: 1px solid var(--wf-border); overflow: hidden; }
+.wf-meter__fill { display: block; height: 100%; background: var(--wf-active); transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) { .wf-meter__fill { transition: transform .3s ease; } }
+
+.wf-facts { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--wf-border); border-radius: 12px; background: #fff; }
+.wf-facts .wf-kv { flex: none; }
+.wf-facts__note { margin: 0; font-size: 12px; color: var(--wf-muted); }
+
+.wf-seg--3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.wf-you__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; }
+.wf-you__modules small { color: var(--wf-muted); }
+.wf-you__decide { display: flex; flex-wrap: wrap; gap: 8px; }
+.wf-pick__actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.wf-filter__search { flex: 1 1 220px; }
+.wf-filter__search label { font-weight: 650; font-size: 12.5px; }
+.wf-subpanel { padding: 10px; border: 1px dashed var(--wf-border); border-radius: 10px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+a.wf-mini { text-decoration: none; }
+
+.wf-gaps { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border: 1px solid var(--wf-border); border-radius: 10px; overflow: hidden; }
+.wf-gaps th, .wf-gaps td { padding: 6px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--wf-border); }
+.wf-gaps thead th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--wf-muted); background: var(--wf-surface); }
+.wf-gaps tbody th { font-weight: 600; }
+.wf-gaps tr:last-child th, .wf-gaps tr:last-child td { border-bottom: 0; }
+/* 07: Sichten-Vorschau begrenzen, damit Kommentar und Entscheidung im Blick bleiben. */
+.wf-you__preview[role='tabpanel'] { max-height: 260px; overflow-y: auto; }
+
+/* „Neuen Produktpass anlegen“: elf Zeilen (00, 01–09, Abschluss) müssen gleichzeitig sichtbar
+   bleiben – kompakter: Untertitel nur beim aktiven Schritt, kleinere Abstände. */
+.wf-steps__list--compact { --ps-gap: 2px; --ps-pad-y: 5px; --ps-icon: 34px; }
+.wf-steps__list--compact .wf-ps:not(.wf-ps--active) .wf-ps__sub { display: none; }

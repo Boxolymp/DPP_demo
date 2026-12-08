@@ -40,5 +40,10 @@ export function useWorkflow(scenario: Scenario = 'happy') {
   const reset = useCallback((next?: Scenario) => dispatch({ type: 'reset', scenario: next }), []);
   const confirm = useCallback((task: UserTaskId, input?: TaskInput) => dispatch({ type: 'confirm', task, input }), []);
 
-  return { state, control, togglePause, skip, select, setMode, reset, confirm };
+  const decide = useCallback(
+    (decision: 'changes' | 'reject', comment: string) => dispatch({ type: 'decide', decision, comment }),
+    [],
+  );
+
+  return { state, control, togglePause, skip, select, setMode, reset, confirm, decide };
 }

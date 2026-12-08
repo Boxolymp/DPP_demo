@@ -1,50 +1,105 @@
+import type { ReactNode } from 'react';
+import { CONFIG_VERSION, draftId, effectiveTemplate, ENVIRONMENT_LABEL, moduleById, MODULE_KIND_LABEL } from './dppPath';
 import { pdmProductById, workspaceFor } from './fixtures';
 import { Rows } from './parts';
 import type { StageView } from './presentation';
-import { KV } from './ResultColumn';
+import { fmtDate } from './regulatory/model';
+import { assessmentFor } from './regulatory/mock';
+import { Chip, KV } from './ResultColumn';
+import { TEMPLATE_ACCESS, TEMPLATE_STATUS_LABEL, templateStats } from './templates';
 import type { WorkflowDemoState } from './types';
-import { UserTaskCard, type ConfirmTask } from './UserTaskCard';
+import { basisText, categoryLabel } from './userTasks';
 
 /**
- * Rechte Spalte von Schritt 00 im Szenario „Neuen Produktpass anlegen“: die Entscheidungen
- * (Ausgangsbasis, Produkt), das Gewählte und der Weg zum Pass in Kürze.
+ * Rechte Spalte von 01 Configure DPP und 02 Select Product („Neuen Produktpass anlegen“):
+ * Zusammenfassung dessen, was gewählt wurde – Konfiguration und Produktbindung – und wie es
+ * weitergeht. Gewählt wird in der Mitte.
  */
 
-const PATH = [
-  ['Ausgangsbasis wählen', 'eigenes oder offizielles Template – oder einen Datensatz importieren'],
-  ['Produkt aus dem PDM wählen', 'freigegebene Revision ohne Produktpass'],
-  ['Regularien prüfen', 'Einstufung, Anforderungskatalog und Passung des Templates'],
-  ['Fehlende Daten holen', 'aus den angebundenen Systemen, bei Bedarf beim Lieferanten nachfordern'],
-  ['Prüfen und freigeben', 'Qualität, öffentliche Sicht, Veröffentlichung'],
+const NEXT = [
+  ['03 Regularien abgleichen', 'Baseline, Strukturabdeckung, Granularität, Zugriff'],
+  ['04 Datenverfügbarkeit prüfen', 'Werte aus den angebundenen Systemen, Qualität, Herkunft'],
+  ['05 Datenlücken schließen', 'nur bei Bedarf – Erfassung, Lieferantenanfrage'],
+  ['06–09 Erzeugen, freigeben, veröffentlichen, teilen', 'jeweils mit Ihrer Entscheidung'],
 ] as const;
 
-export function SetupResult({ run, view, onConfirm }: { run: WorkflowDemoState; view: StageView; onConfirm: ConfirmTask }) {
+function Choice({ title, done, current, children }: { title: string; done: boolean; current: boolean; children: ReactNode }) {
+  return (
+    <section className={`wf-sum${done ? '' : ' is-open'}`} aria-label={title}>
+      <header className="wf-sum__head">
+        <h4>{title}</h4>
+        {done ? <Chip tone="ok">übernommen</Chip> : <Chip tone={current ? 'warn' : 'neutral'}>{current ? 'jetzt in der Mitte wählen' : 'offen'}</Chip>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function SetupResult({ run, view }: { run: WorkflowDemoState; view: StageView }) {
   const ws = workspaceFor(run, 'start');
-  const setup = run.input.setup;
-  const product = run.input.confirmed.includes('product') ? pdmProductById(setup?.productId) : undefined;
+  const { confirmed, setup } = run.input;
+  const configured = confirmed.includes('configure') && !!setup;
+  const bound = confirmed.includes('product');
+  const tpl = configured ? effectiveTemplate(setup) : undefined;
+  const product = bound ? pdmProductById(setup?.productId) : undefined;
+  const company = assessmentFor(run.scenario).companyContext;
+  const stats = templateStats();
+  const live = view.mode === 'live';
 
   return (
     <div className="wf-ws wf-setup">
       <div className="wf-ws__body">
-        <UserTaskCard stage="start" run={run} view={view} onConfirm={onConfirm} />
+        <h3 className="wf-ws__group">Ihre Auswahl</h3>
 
-        {run.input.confirmed.includes('template') && setup && (
-          <section aria-labelledby="wf-setup-basis">
-            <h3 id="wf-setup-basis" className="wf-ws__group">Ihre Ausgangsbasis</h3>
+        <Choice title="01 Konfiguration" done={configured} current={live && !configured}>
+          {configured ? (
             <KV
               rows={[
-                { label: setup.source === 'import' ? 'Importierter Datensatz' : 'Template', value: setup.templateName },
-                ...(setup.importSummary ? [{ label: 'Struktur', value: setup.importSummary }] : []),
-                { label: 'Produkt', value: product ? `${product.name} · ${product.id} · ${product.revision}` : 'noch nicht gewählt' },
+                { label: 'Entwurf', value: `${draftId(run)} · Konfiguration ${CONFIG_VERSION} · Status Entwurf` },
+                { label: 'Ausgangsbasis', value: basisText(setup) },
+                ...(tpl
+                  ? [
+                      { label: 'Template', value: `v${tpl.version} · ${TEMPLATE_STATUS_LABEL[tpl.status]} · ${tpl.origin === 'official' ? 'offiziell' : 'eigen'} · geprüft ${fmtDate(tpl.lastReviewed)}` },
+                      { label: 'Datenmodule', value: `${stats.submodels} Teilmodelle · ${stats.elements} Datenelemente` },
+                      { label: 'Zugriff laut Template', value: TEMPLATE_ACCESS.map((a) => `${a} ${stats.byAccess[a]}`).join(' · ') },
+                    ]
+                  : []),
+                ...(setup.importFile ? [{ label: 'Datei', value: <>{setup.importFile} <Chip tone="warn">Importiert · ungeprüft</Chip></> }] : []),
+                ...(setup.start !== 'scratch' ? [{ label: 'Kategorie laut Ausgangsbasis', value: categoryLabel(tpl?.category ?? setup.templateCategory) }] : []),
+                { label: 'Name · Zweck', value: `${setup.name} · ${setup.purpose}` },
+                {
+                  label: 'Module',
+                  value: setup.modules.length ? setup.modules.map((id) => `${moduleById(id)?.label ?? id} (${MODULE_KIND_LABEL[moduleById(id)?.kind ?? 'voluntary']})`).join(', ') : 'keine',
+                },
+                { label: 'Umgebung', value: ENVIRONMENT_LABEL[setup.environment] },
               ]}
             />
-          </section>
-        )}
+          ) : (
+            <p>Ausgangsbasis, Zweck und Module – noch ohne Aussage zur Konformität.</p>
+          )}
+        </Choice>
 
-        <section aria-labelledby="wf-setup-path">
-          <h3 id="wf-setup-path" className="wf-ws__group">So entsteht der Produktpass</h3>
+        <Choice title="02 Produktbindung" done={!!product} current={live && configured && !bound}>
+          {product ? (
+            <KV
+              rows={[
+                { label: 'Produkt', value: `${product.name} · ${product.id}` },
+                { label: 'Revision · BOM', value: `${product.revision} · ${product.bomStatus}` },
+                { label: 'Einzelbatterie', value: setup?.instanceId ? `${setup.instanceId} (ERP/MES)` : 'noch nicht erzeugt' },
+                { label: 'Wirtschaftsakteur', value: company.name },
+                { label: 'Bestehende DPPs', value: 'keine – Dublettenprüfung bestanden' },
+                { label: 'Quelle', value: `PDM (CONTACT) · Stand ${fmtDate(product.syncedAt)}` },
+              ]}
+            />
+          ) : (
+            <p>Freigegebene Revision aus dem PDM, die noch keinen Produktpass hat.</p>
+          )}
+        </Choice>
+
+        <section aria-label="So geht es weiter">
+          <h3 className="wf-ws__group">So geht es weiter</h3>
           <ol className="wf-setup__path">
-            {PATH.map(([title, sub]) => (
+            {NEXT.map(([title, sub]) => (
               <li key={title}>
                 <strong>{title}</strong>
                 <small>{sub}</small>
@@ -54,12 +109,11 @@ export function SetupResult({ run, view, onConfirm }: { run: WorkflowDemoState; 
         </section>
 
         {ws.attention && (
-          <section aria-labelledby="wf-setup-ready">
-            <h3 id="wf-setup-ready" className="wf-ws__group wf-ws__group--warn">{ws.attentionTitle}</h3>
+          <section aria-label={ws.attentionTitle}>
+            <h3 className="wf-ws__group wf-ws__group--warn">{ws.attentionTitle}</h3>
             <Rows rows={ws.attention} />
           </section>
         )}
-        {view.mode === 'ready' && ws.note && <p className="wf-ws__note">{ws.note}</p>}
       </div>
     </div>
   );

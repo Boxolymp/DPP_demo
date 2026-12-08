@@ -97,6 +97,14 @@ export function ShareResult({
               <>
                 Kennung <strong>{run.product.id}</strong> bei der EU DPP Registry registriert; AAS-Struktur geprüft.
               </>
+            ) : p.registry === 'simulated' ? (
+              <>
+                EU-Registry-Anmeldung <strong>simuliert</strong> – keine echte Registrierung, kein Produktivstatus; AAS-Struktur geprüft.
+              </>
+            ) : run.scenario === 'newPassport' ? (
+              <>
+                Die EU-Registry-Anmeldung wird im Pilot <strong>simuliert</strong> – es entsteht keine echte Registrierung.
+              </>
             ) : (
               <>
                 Registrierung bei der EU DPP Registry läuft – <strong>Bestätigung steht aus</strong>.

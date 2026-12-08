@@ -14,6 +14,9 @@ interface ChannelDef {
   ok: string;
 }
 
+/** Simuliert: im Demonstrator ausgeführt, ohne echte externe Bestätigung. */
+export const SIMULATED_TEXT = 'simuliert';
+
 /** Bereitstellungskanäle nach references/07-publishing.png und 08-completed.png. */
 export const CHANNELS: readonly ChannelDef[] = [
   { key: 'registry', label: 'EU Registry', row: 'EU DPP Registry (Registrierung)', icon: 'globe', ok: 'registriert' },
@@ -24,6 +27,7 @@ export const CHANNELS: readonly ChannelDef[] = [
 
 const STATUS_TEXT: Record<Exclude<ChannelStatus, 'success'>, string> = {
   pending: 'ausstehend',
+  simulated: SIMULATED_TEXT,
   running: 'läuft',
   failed: 'fehlgeschlagen',
   notConfigured: 'nicht konfiguriert',
@@ -33,6 +37,7 @@ const STATUS_TONE: Record<ChannelStatus, CockpitTone> = {
   pending: 'warn',
   running: 'info',
   success: 'ok',
+  simulated: 'info',
   failed: 'open',
   notConfigured: 'neutral',
 };

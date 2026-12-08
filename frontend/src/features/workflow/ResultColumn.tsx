@@ -16,10 +16,10 @@ import type { AgentTask, CockpitTone, Highlight, Light } from './types';
 const BlockTitle = createContext<string | undefined>(undefined);
 
 /**
- * Feste Zeile über den Ergebnissen für die Aufgabe des Menschen („Ihre Aufgabe“); bleibt beim
- * Scrollen der Ergebnisse sichtbar. Gesetzt vom Arbeitsplatz, sonst leer.
+ * Kennzahlen des DPP-Pfads über den Ergebnissen (Szenario „Neuen Produktpass anlegen“, z. B.
+ * Strukturabdeckung, Data Readiness, Version). Gesetzt vom Arbeitsplatz, sonst leer.
  */
-export const TaskSlot = createContext<ReactNode>(null);
+export const FactsSlot = createContext<ReactNode>(null);
 
 export function Chip({ tone = 'neutral', children }: { tone?: CockpitTone; children: ReactNode }) {
   return <span className={`wf-chip wf-chip--${tone}`}>{children}</span>;
@@ -205,7 +205,7 @@ export function ResultColumn({
   highlights?: readonly Highlight[];
 }) {
   const uid = useId();
-  const task = useContext(TaskSlot);
+  const facts = useContext(FactsSlot);
   const released = blocks.filter((b) => b.dependsOnTodoIds.some(done));
   const bodyRef = useRef<HTMLDivElement>(null);
   const lastId = released[released.length - 1]?.id;
@@ -222,8 +222,8 @@ export function ResultColumn({
 
   return (
     <div className="wf-ws wf-reg">
-      {task}
       <div className="wf-ws__body" ref={bodyRef}>
+        {facts}
         {view.mode === 'done' && highlights && highlights.length > 0 && <Highlights items={highlights} />}
         {intro}
         {released.length === 0 ? (

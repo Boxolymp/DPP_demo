@@ -1,7 +1,12 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui/Icon';
 import { saveFile } from '../../lib/download';
+import { COPY_SKIPS, COPY_TAKES, ENVIRONMENT_LABEL, EXISTING_DPPS, MODULE_KIND_LABEL, MODULES, START_LABEL } from './dppPath';
 import { PDM_PRODUCTS, pdmSelectable, type PdmProduct } from './fixtures';
+import { passportPath } from './passport';
+import { assessmentFor } from './regulatory/mock';
+import { ROLE_LABEL } from './regulatory/model';
 import { CATEGORY_LABEL, fmtDate, type BatteryCategory } from './regulatory/model';
 import { Chip, KV } from './ResultColumn';
 import {
@@ -26,17 +31,18 @@ import {
   type PassTemplate,
   type TemplateStatus,
 } from './templates';
-import type { PassSetup } from './types';
+import type { PassSetup, StartMode, WorkflowDemoState } from './types';
 import { templateSetup } from './userTasks';
 
 /**
- * Entscheidungen in Schritt 00 von „Neuen Produktpass anlegen“: Ausgangsbasis (Template aus dem
- * Katalog oder importierter Datensatz) und Produkt aus dem angebundenen PDM. Filter, Katalog-Import
- * und Download wirken nur in dieser Karte; übernommen wird erst die bestätigte Auswahl.
+ * Entscheidungen in 01 Configure DPP und 02 Select Product („Neuen Produktpass anlegen“):
+ * Ausgangsbasis (Template, von Grund auf, aus bestehendem DPP), Name, Zweck, Module und Umgebung;
+ * danach das Produkt aus dem angebundenen PDM. Filter, Katalog-Import und Download wirken nur in
+ * dieser Karte; übernommen wird erst die bestätigte Auswahl. `onChange` liefert Teiländerungen.
  */
 
 type SetupDraft = Partial<PassSetup>;
-type Change = (s: SetupDraft) => void;
+type Change = (patch: SetupDraft) => void;
 
 const categoryLabel = (c: string | undefined) => (c && c in CATEGORY_LABEL ? CATEGORY_LABEL[c as BatteryCategory] : 'nicht erkannt');
 
@@ -66,7 +72,7 @@ function Structure() {
   return (
     <details className="wf-you__preview">
       <summary>
-        Struktur: {stats.submodels} Teilmodelle · {stats.elements} Datenelemente
+        Datenmodule: {stats.submodels} Teilmodelle · {stats.elements} Datenelemente
       </summary>
       <p className="wf-you__hint">
         Zugriff laut Template: {TEMPLATE_ACCESS.map((a) => `${a} ${stats.byAccess[a]}`).join(' · ')}
@@ -76,7 +82,7 @@ function Structure() {
   );
 }
 
-/* --- Ausgangsbasis: Template oder Import ---------------------------------- */
+/* --- 01 Ausgangsbasis ----------------------------------------------------- */
 
 const DEFAULT_STATUSES: TemplateStatus[] = ['draft', 'published'];
 
@@ -85,10 +91,11 @@ function TemplateList({ value, onChange }: { value: SetupDraft; onChange: Change
   const [statuses, setStatuses] = useState<TemplateStatus[]>(DEFAULT_STATUSES);
   const [range, setRange] = useState<DateRange>(EMPTY_RANGE);
   const [official, setOfficial] = useState(false);
+  const [importing, setImporting] = useState(false);
   const all = official ? [...OWN_TEMPLATES, ...OFFICIAL_TEMPLATES] : OWN_TEMPLATES;
   const shown = filterTemplates(all, statuses, range);
   const filtered = range.from || range.to || statuses.join() !== DEFAULT_STATUSES.join();
-  const selected = templateById(value.source === 'template' ? value.templateId : undefined);
+  const selected = value.start === 'template' && !value.importFile ? templateById(value.templateId) : undefined;
 
   const toggle = (st: TemplateStatus, on: boolean) =>
     setStatuses((cur) => TEMPLATE_STATUSES.filter((x) => (x === st ? on : cur.includes(x))));
@@ -115,46 +122,62 @@ function TemplateList({ value, onChange }: { value: SetupDraft; onChange: Change
 
       <div className="wf-pick__bar">
         <span aria-live="polite">{shown.length} von {all.length} Templates</span>
-        <button type="button" className="wf-mini" onClick={() => setOfficial(true)} disabled={official}>
-          <Icon name="download" size={14} /> {official ? `${OFFICIAL_TEMPLATES.length} offizielle Templates importiert` : 'Offizielle Templates importieren'}
-        </button>
+        <span className="wf-pick__actions">
+          <button type="button" className="wf-mini" onClick={() => setOfficial(true)} disabled={official}>
+            <Icon name="download" size={14} /> {official ? `${OFFICIAL_TEMPLATES.length} offizielle Templates importiert` : 'Offizielle Templates importieren'}
+          </button>
+          <button type="button" className="wf-mini" aria-expanded={importing} onClick={() => setImporting((v) => !v)}>
+            <Icon name="doc" size={14} /> Template-Datei importieren
+          </button>
+        </span>
       </div>
+      {importing && <ImportPanel value={value} onChange={onChange} />}
 
       {shown.length === 0 ? (
         <p className="wf-you__hint">Keine Templates für diesen Filter.</p>
       ) : (
         <ul className="wf-pick" aria-label="Templates">
-          {shown.map((t) => (
-            <li key={t.id} className={`wf-pick__item${selected?.id === t.id ? ' is-selected' : ''}`}>
-              <label className="wf-pick__main">
-                <input
-                  type="radio"
-                  name={`${uid}-tpl`}
-                  value={t.id}
-                  checked={selected?.id === t.id}
-                  disabled={!usable(t)}
-                  onChange={() => onChange(templateSetup(t))}
-                />
-                <span>
-                  <strong>{t.name}</strong>
-                  <span className="wf-pick__meta">
-                    <Chip tone={STATUS_TONE[t.status]}>{TEMPLATE_STATUS_LABEL[t.status]}</Chip>
-                    <Chip tone={t.origin === 'official' ? 'info' : 'neutral'}>{t.origin === 'official' ? 'Offiziell' : 'Eigenes'}</Chip>
-                    <span>{CATEGORY_LABEL[t.category]}</span>
-                    <span>erstellt {fmtDate(t.createdAt)}</span>
-                    {t.usedFor && <span>genutzt für {t.usedFor}</span>}
-                    {!usable(t) && <span>archiviert – nicht für neue Pässe</span>}
+          {shown.map((t) => {
+            const pickable = usable(t) && !t.outdated;
+            return (
+              <li key={t.id} className={`wf-pick__item${selected?.id === t.id ? ' is-selected' : ''}`}>
+                <label className="wf-pick__main">
+                  <input
+                    type="radio"
+                    name={`${uid}-tpl`}
+                    value={t.id}
+                    checked={selected?.id === t.id}
+                    disabled={!pickable}
+                    onChange={() => onChange(templateSetup(t))}
+                  />
+                  <span>
+                    <strong>
+                      {t.name} · v{t.version}
+                    </strong>
+                    <span className="wf-pick__meta">
+                      <Chip tone={STATUS_TONE[t.status]}>{TEMPLATE_STATUS_LABEL[t.status]}</Chip>
+                      <Chip tone={t.origin === 'official' ? 'info' : 'neutral'}>{t.origin === 'official' ? 'Offiziell' : 'Eigenes'}</Chip>
+                      {t.outdated && <Chip tone="open">veraltet</Chip>}
+                      <span>{CATEGORY_LABEL[t.category]}</span>
+                      <span>{t.legalRef}</span>
+                      <span>{t.languages}</span>
+                      <span>Granularität: {t.granularity}</span>
+                      <span>geprüft {fmtDate(t.lastReviewed)}</span>
+                      {t.usedFor && <span>genutzt für {t.usedFor}</span>}
+                      {t.outdated && <span>{t.outdated}</span>}
+                    </span>
                   </span>
-                </span>
-              </label>
-              <button type="button" className="wf-mini" onClick={() => downloadTemplate(t)} aria-label={`Template „${t.name}“ herunterladen (JSON)`}>
-                <Icon name="download" size={14} /> JSON
-              </button>
-            </li>
-          ))}
+                </label>
+                <button type="button" className="wf-mini" onClick={() => downloadTemplate(t)} aria-label={`Template „${t.name}“ herunterladen (JSON)`}>
+                  <Icon name="download" size={14} /> JSON
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
-      {selected && <Structure />}
+      {(selected || value.importFile) && <Structure />}
+      <p className="wf-you__hint">Ein Template ist ein Vorschlag, kein Konformitätsnachweis – 03 gleicht es mit den Regularien ab.</p>
     </>
   );
 }
@@ -168,7 +191,6 @@ function ImportPanel({ value, onChange }: { value: SetupDraft; onChange: Change 
   const onFile = (file: File | undefined) => {
     setError('');
     setResult(null);
-    onChange({});
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) {
       setError(`Die Datei ist größer als ${MAX_IMPORT_BYTES / 1_000_000} MB.`);
@@ -182,12 +204,13 @@ function ImportPanel({ value, onChange }: { value: SetupDraft; onChange: Change 
         if (!r.ok) return setError(r.error);
         setResult(r.template);
         onChange({
-          source: 'import',
+          start: 'template',
           templateId: 'import',
           templateName: r.template.name,
           templateCategory: r.template.category,
           importFile: r.template.fileName,
           importSummary: `${r.template.submodels} Teilmodelle (${r.template.known} Batteriepass) · ${r.template.elements} Datenelemente`,
+          copyFrom: undefined,
         });
       },
       () => token === reads.current && setError('Die Datei konnte nicht gelesen werden.'),
@@ -195,19 +218,17 @@ function ImportPanel({ value, onChange }: { value: SetupDraft; onChange: Change 
   };
 
   return (
-    <>
+    <div className="wf-subpanel">
       <div className="wf-you__field">
-        <label htmlFor={`${uid}-file`}>JSON-Datei wählen (open-dpp oder AAS)</label>
+        <label htmlFor={`${uid}-file`}>Template-Datei wählen (open-dpp- oder AAS-JSON)</label>
         <input id={`${uid}-file`} type="file" accept=".json,application/json" onChange={(e) => onFile(e.target.files?.[0])} aria-describedby={`${uid}-hint`} />
-        <small id={`${uid}-hint`}>
-          Die Datei bleibt im Browser. Übernommen wird die Struktur, keine Werte – die holen die Agenten aus den angebundenen Systemen.
-        </small>
+        <small id={`${uid}-hint`}>Die Datei bleibt im Browser. Übernommen wird die Struktur, keine Werte.</small>
       </div>
       {error && <p className="wf-you__error" role="alert">{error}</p>}
-      {result && value.source === 'import' && (
+      {result && value.importFile === result.fileName && (
         <KV
           rows={[
-            { label: 'Datensatz', value: <>{result.name} <Chip tone="warn">Importiert · ungeprüft</Chip></> },
+            { label: 'Template', value: <>{result.name} <Chip tone="warn">Importiert · ungeprüft</Chip></> },
             { label: 'Inhaltsspezifikation', value: result.contentSpecificationId ?? 'nicht angegeben' },
             { label: 'Kategorie laut Datei', value: categoryLabel(result.category) },
             { label: 'Teilmodelle', value: `${result.submodels} (davon ${result.known} der Batteriepass-Struktur)` },
@@ -215,61 +236,167 @@ function ImportPanel({ value, onChange }: { value: SetupDraft; onChange: Change 
           ]}
         />
       )}
+    </div>
+  );
+}
+
+function CopyList({ value, onChange }: { value: SetupDraft; onChange: Change }) {
+  const uid = useId();
+  return (
+    <>
+      <ul className="wf-pick" aria-label="Bestehende DPPs">
+        {EXISTING_DPPS.map((d) => (
+          <li key={d.id} className={`wf-pick__item${value.copyFrom === d.id ? ' is-selected' : ''}`}>
+            <label className="wf-pick__main">
+              <input
+                type="radio"
+                name={`${uid}-copy`}
+                checked={value.copyFrom === d.id}
+                onChange={() =>
+                  onChange({ start: 'copy', copyFrom: d.id, modules: d.modules, templateId: undefined, templateName: undefined, templateCategory: undefined, importFile: undefined, importSummary: undefined })
+                }
+              />
+              <span>
+                <strong>
+                  {d.name} · Version {d.version}
+                </strong>
+                <span className="wf-pick__meta">
+                  <Chip tone="ok">{d.status}</Chip>
+                  <span>Template: {templateById(d.templateId)?.name ?? '–'}</span>
+                </span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <KV
+        rows={[
+          { label: 'Wird übernommen', value: COPY_TAKES.join(', ') },
+          { label: 'Wird nicht übernommen', value: COPY_SKIPS.join(', ') },
+        ]}
+      />
     </>
   );
 }
 
-export function TemplateChoice({ value, onChange }: { value: SetupDraft; onChange: Change }) {
+const START_ORDER: StartMode[] = ['template', 'scratch', 'copy'];
+
+/** 01 Configure DPP: Ausgangsbasis, Name/Zweck, Module, Umgebung. */
+export function ConfigureChoice({ value, onChange }: { value: SetupDraft; onChange: Change }) {
   const uid = useId();
-  const [mode, setMode] = useState<PassSetup['source']>(value.source ?? 'template');
-  const pick = (m: PassSetup['source']) => {
-    if (m === mode) return;
-    setMode(m);
-    onChange({});
+  const [start, setStart] = useState<StartMode | undefined>(value.start);
+  const pick = (m: StartMode) => {
+    if (m === start) return;
+    setStart(m);
+    // Wechsel des Einstiegs verwirft die bisherige Ausgangsbasis.
+    onChange({ start: m, templateId: undefined, templateName: undefined, templateCategory: undefined, importFile: undefined, importSummary: undefined, copyFrom: undefined });
   };
-  const options: [PassSetup['source'], string, string][] = [
-    ['template', 'Template verwenden', 'eigenes oder offizielles Template'],
-    ['import', 'Datensatz importieren', 'open-dpp- oder AAS-JSON'],
-  ];
+  const modules = value.modules ?? [];
+  const toggleModule = (id: string, on: boolean) => onChange({ modules: MODULES.map((m) => m.id).filter((m) => (m === id ? on : modules.includes(m))) });
+
   return (
     <>
-      <p className="wf-you__lead">Womit soll der Pass beginnen? Ein Template legt fest, welche Angaben der Pass enthält und wer sie sehen darf.</p>
-      <div className="wf-seg" role="radiogroup" aria-label="Ausgangsbasis">
-        {options.map(([m, label, sub]) => (
-          <label key={m} className={`wf-seg__opt${mode === m ? ' is-active' : ''}`}>
-            <input type="radio" name={`${uid}-mode`} checked={mode === m} onChange={() => pick(m)} />
+      <p className="wf-you__lead">Womit beginnt der Pass? Die Konfiguration ist ein Entwurf – über die Konformität entscheidet erst der Abgleich mit den Regularien.</p>
+      <div className="wf-seg wf-seg--3" role="radiogroup" aria-label="Ausgangsbasis">
+        {START_ORDER.map((m) => (
+          <label key={m} className={`wf-seg__opt${start === m ? ' is-active' : ''}`}>
+            <input type="radio" name={`${uid}-start`} checked={start === m} onChange={() => pick(m)} />
             <span>
-              <strong>{label}</strong>
-              <small>{sub}</small>
+              <strong>{START_LABEL[m].title}</strong>
+              <small>{START_LABEL[m].sub}</small>
             </span>
           </label>
         ))}
       </div>
-      {mode === 'template' ? <TemplateList value={value} onChange={onChange} /> : <ImportPanel value={value} onChange={onChange} />}
+      {start === 'template' && <TemplateList value={value} onChange={onChange} />}
+      {start === 'scratch' && (
+        <p className="wf-you__hint">Leerer, konfigurierbarer Entwurf. Die gesetzlichen Mindestanforderungen schlägt 03 als Baseline vor; sie sind nicht abwählbar.</p>
+      )}
+      {start === 'copy' && <CopyList value={value} onChange={onChange} />}
+
+      {start && (
+        <>
+          <h4 className="wf-you__sub">Name und Zweck</h4>
+          <div className="wf-you__grid">
+            <div className="wf-you__field">
+              <label htmlFor={`${uid}-name`}>Name des Passes</label>
+              <input id={`${uid}-name`} type="text" value={value.name ?? ''} onChange={(e) => onChange({ name: e.target.value })} autoComplete="off" />
+            </div>
+            <div className="wf-you__field">
+              <label htmlFor={`${uid}-purpose`}>Zweck</label>
+              <input id={`${uid}-purpose`} type="text" value={value.purpose ?? ''} onChange={(e) => onChange({ purpose: e.target.value })} autoComplete="off" />
+            </div>
+          </div>
+
+          <fieldset className="wf-you__checks wf-you__modules">
+            <legend className="wf-you__sub">Zusätzliche Module (optional)</legend>
+            {MODULES.map((m) => (
+              <label key={m.id}>
+                <input type="checkbox" checked={modules.includes(m.id)} onChange={(e) => toggleModule(m.id, e.target.checked)} />
+                <span>
+                  {m.label} <Chip tone={m.kind === 'contractual' ? 'info' : 'neutral'}>{MODULE_KIND_LABEL[m.kind]}</Chip>
+                  <small> – {m.hint}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
+          <fieldset className="wf-you__checks">
+            <legend className="wf-you__sub">Umgebung</legend>
+            {(['pilot', 'production'] as const).map((env) => (
+              <label key={env}>
+                <input type="radio" name={`${uid}-env`} checked={(value.environment ?? 'pilot') === env} disabled={env === 'production'} onChange={() => onChange({ environment: env })} />
+                <span>
+                  {ENVIRONMENT_LABEL[env]}
+                  {env === 'production' && <small> – im Demonstrator nicht verfügbar (keine echte Registry-Anbindung)</small>}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        </>
+      )}
     </>
   );
 }
 
-/* --- Produkt aus dem PDM --------------------------------------------------- */
+/** Konfiguration vollständig genug, um sie zu übernehmen. */
+export const configureReady = (v: SetupDraft) =>
+  !!v.start &&
+  !!v.name?.trim() &&
+  (v.start === 'scratch' || (v.start === 'copy' ? !!v.copyFrom : !!v.templateId));
+
+/* --- 02 Produkt aus dem PDM ------------------------------------------------ */
 
 function productState(p: PdmProduct): ReactNode {
   if (pdmSelectable(p)) return <Chip tone="ok">freigegeben · ohne Pass</Chip>;
-  return p.passport === 'published' ? <Chip tone="neutral">Pass vorhanden</Chip> : <Chip tone="neutral">in Konstruktion</Chip>;
+  return p.passport === 'published' ? <Chip tone="neutral">DPP vorhanden</Chip> : <Chip tone="neutral">in Konstruktion</Chip>;
 }
 
-export function ProductChoice({ value, onChange }: { value: SetupDraft; onChange: Change }) {
+export function ProductChoice({ run, value, onChange }: { run: WorkflowDemoState; value: SetupDraft; onChange: Change }) {
   const uid = useId();
+  const [query, setQuery] = useState('');
   const [range, setRange] = useState<DateRange>(EMPTY_RANGE);
-  const shown = PDM_PRODUCTS.filter((p) => (!range.from && !range.to) || (!!p.releasedAt && inRange(p.releasedAt, range)));
+  const q = query.trim().toLowerCase();
+  const shown = PDM_PRODUCTS.filter(
+    (p) =>
+      (!q || `${p.name} ${p.id} ${p.revision} ${p.productClass}`.toLowerCase().includes(q)) &&
+      ((!range.from && !range.to) || (!!p.releasedAt && inRange(p.releasedAt, range))),
+  );
+  const chosen = PDM_PRODUCTS.find((p) => p.id === value.productId);
+  const company = assessmentFor(run.scenario).companyContext;
   return (
     <>
       <p className="wf-you__lead">
-        Produkte aus dem angebundenen PDM (CONTACT). Wählbar ist eine freigegebene Revision, die noch keinen Produktpass hat.
+        Für welches Produkt entsteht der Pass? Gesucht wird im angebundenen PDM (CONTACT). Wählbar ist eine freigegebene Revision ohne bestehenden Pass.
       </p>
       <div className="wf-filter">
+        <div className="wf-you__field wf-filter__search">
+          <label htmlFor={`${uid}-q`}>Suche (Name, Artikelnummer, Revision, Klasse)</label>
+          <input id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+        </div>
         <RangeFields label="Freigegeben zwischen" value={range} onChange={setRange} />
-        {(range.from || range.to) && (
-          <button type="button" className="wf-link" onClick={() => setRange(EMPTY_RANGE)}>
+        {(range.from || range.to || q) && (
+          <button type="button" className="wf-link" onClick={() => { setRange(EMPTY_RANGE); setQuery(''); }}>
             Filter zurücksetzen
           </button>
         )}
@@ -278,7 +405,7 @@ export function ProductChoice({ value, onChange }: { value: SetupDraft; onChange
         <span aria-live="polite">{shown.length} von {PDM_PRODUCTS.length} Produkten</span>
       </div>
       {shown.length === 0 ? (
-        <p className="wf-you__hint">Keine Produkte für diesen Zeitraum.</p>
+        <p className="wf-you__hint">Keine Produkte für diese Suche.</p>
       ) : (
         <ul className="wf-pick" aria-label="Produkte im PDM">
           {shown.map((p) => (
@@ -290,7 +417,7 @@ export function ProductChoice({ value, onChange }: { value: SetupDraft; onChange
                   value={p.id}
                   checked={value.productId === p.id}
                   disabled={!pdmSelectable(p)}
-                  onChange={() => onChange({ productId: p.id })}
+                  onChange={() => onChange({ productId: p.id, instanceId: p.instanceId })}
                 />
                 <span>
                   <strong>
@@ -299,17 +426,36 @@ export function ProductChoice({ value, onChange }: { value: SetupDraft; onChange
                   <span className="wf-pick__meta">
                     {productState(p)}
                     <span>{p.id}</span>
+                    <span>{p.productClass}</span>
                     <span>
-                      {p.type} · {p.chemistry} · {p.capacity}
+                      {p.chemistry} · {p.capacity}
                     </span>
                     <span>{p.releasedAt ? `freigegeben ${fmtDate(p.releasedAt)}` : 'noch nicht freigegeben'}</span>
                   </span>
                 </span>
               </label>
+              {p.passport === 'published' && (
+                <Link className="wf-mini" to={`/${passportPath(p.id)}`} target="_blank" rel="noopener">
+                  <Icon name="link" size={14} /> DPP öffnen
+                </Link>
+              )}
             </li>
           ))}
         </ul>
       )}
+      {chosen && (
+        <KV
+          rows={[
+            { label: 'Produkt', value: `${chosen.name} · ${chosen.id} · ${chosen.type}` },
+            { label: 'Revision · BOM', value: `${chosen.revision} · ${chosen.bomStatus}` },
+            { label: 'Identifikatoren', value: `Modell ${chosen.id}${chosen.instanceId ? ` · Einzelbatterie ${chosen.instanceId} (ERP/MES)` : ' · Einzelbatterie noch nicht erzeugt'}` },
+            { label: 'Wirtschaftsakteur', value: `${company.name} – ${ROLE_LABEL[company.role]}` },
+            { label: 'Dublettenprüfung', value: <Chip tone="ok">kein DPP für diese Produktidentität</Chip> },
+            { label: 'Quelle', value: `PDM (CONTACT) · Stand ${fmtDate(chosen.syncedAt)}` },
+          ]}
+        />
+      )}
+      <p className="wf-you__hint">Die rechtlich erforderliche Granularität (Modell, Charge, Einzelbatterie) prüft 03 verbindlich.</p>
     </>
   );
 }
